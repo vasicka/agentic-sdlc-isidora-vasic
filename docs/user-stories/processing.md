@@ -257,6 +257,14 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **WHEN** the CLI is invoked with a valid input file path
 **THEN** the Processor runs the complete parse-validate-record pipeline for every entry in the file and writes the output file, without requiring `pip install` or any build step (preserves QS-11)
 
+> **CLI execution verification:** The Processor owns CLI invocation and file processing (PROCESSING domain). Application-level acceptance criteria for CLI execution and exit code verification are covered in PROCESSING-INFRA-005.1 and PROCESSING-INFRA-005.2.
+
+### SCENARIO 6: Execute Processor integration tests from a fresh repository clone in Docker
+**Scenario ID:** PROCESSING-INFRA-002.2-S006
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed
+**WHEN** the Docker image is built with `docker build -t kata-tests .` and tests are executed with `docker run --rm kata-tests`
+**THEN** the build completes successfully, the test suite runs, and Processor integration tests covering Parser, Validator and Processor coordination produce correct results without relying on host Python packages or virtual environments
+
 ---
 
 #### PROCESSING-INFRA-002.3 – Confirm that the Processor exclusively owns all file-based data handling in Docker
@@ -343,11 +351,11 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **WHEN** all tests in the suite (including Processor tests) pass
 **THEN** the container exits with exit code 0; when any test fails, it exits with a non-zero code
 
-### SCENARIO 5: CI workflow captures Processor test results from Docker
+### SCENARIO 5: CI workflow captures the complete test suite results from Docker
 **Scenario ID:** PROCESSING-INFRA-002.4-S005
 **GIVEN** the CI workflow configuration (`.github/workflows/ci.yml`)
 **WHEN** the workflow executes `docker run --rm kata-tests`
-**THEN** the workflow step captures the pytest output and fails if any Processor tests fail, providing observability through GitHub Actions
+**THEN** the workflow step captures the pytest output and fails if any tests in the suite fail, providing observability through GitHub Actions
 
 ---
 
@@ -389,20 +397,22 @@ These crossings are string-valued handoffs, not object references, consistent wi
 |--------|------------------------------|
 | FR-1 – Read input file and split into four-line entries | PROCESSING-STORY-002, PROCESSING-BE-002.1, PROCESSING-BE-002.1-S001, PROCESSING-INFRA-002.3-S001 |
 | FR-7 – Write one annotated result line per entry | PROCESSING-STORY-002, PROCESSING-BE-002.2, PROCESSING-BE-002.2-S001, PROCESSING-BE-002.2-S002, PROCESSING-BE-002.2-S003, PROCESSING-STORY-002-S004 |
-| TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-002.2-S003 |
+| TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-002.2-S003, PROCESSING-INFRA-002.2-S006 |
 | TC-3 – Standard library only | PROCESSING-INFRA-002.2-S002 |
 | TC-4 – Plain-text files | PROCESSING-INFRA-002.3-S001, PROCESSING-INFRA-002.3-S002, PROCESSING-INFRA-002.3-S003 |
 | TC-5 – unittest | Note: Docker uses pytest, not unittest (PROCESSING-INFRA-002.1) |
 | ADR-001 – Single CLI, no external services | PROCESSING-INFRA-002.4-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-002.3-S001, PROCESSING-INFRA-002.3-S002, PROCESSING-INFRA-002.3-S003 |
-| Dockerfile – Local Docker environment | PROCESSING-INFRA-002.1-S001, PROCESSING-INFRA-002.1-S004, PROCESSING-INFRA-002.2-S001, PROCESSING-INFRA-002.2-S004 |
+| Dockerfile – Local Docker environment | PROCESSING-INFRA-002.1-S001, PROCESSING-INFRA-002.1-S004, PROCESSING-INFRA-002.2-S001, PROCESSING-INFRA-002.2-S004, PROCESSING-INFRA-002.2-S006 |
 | CI workflow – GitHub Actions | PROCESSING-INFRA-002.2-S004, PROCESSING-INFRA-002.4-S005 |
+| PROCESSING-INFRA-005.1 – CLI invocation and file processing | PROCESSING-INFRA-002.2-S005 |
+| PROCESSING-INFRA-005.2 – Application exit code verification | PROCESSING-INFRA-002.4-S002 |
 | QS-04 – Output annotation accuracy | PROCESSING-STORY-002-S001, PROCESSING-STORY-002-S002, PROCESSING-STORY-002-S003, PROCESSING-BE-002.2-S001, PROCESSING-BE-002.2-S002, PROCESSING-BE-002.2-S003 |
 | QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-002.4-S001, PROCESSING-INFRA-002.4-S005 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-7 requirement for dependency-free testing |
 | QS-08 – Changing digit recognition does not affect validation | PROCESSING-INFRA-002.3-S001 |
 | QS-09 – Changing output format does not affect parsing or validation | PROCESSING-BE-002.2-S001, PROCESSING-BE-002.2-S002, PROCESSING-BE-002.2-S003 |
-| QS-10 – No unjustified dependencies | PROCESSING-INFRA-002.2-S002 |
-| QS-11 – Single command invocation | PROCESSING-INFRA-002.2-S001, PROCESSING-INFRA-002.2-S005, PROCESSING-INFRA-002.4-S002 |
+| QS-10 – No unjustified dependencies | PROCESSING-INFRA-002.2-S002, PROCESSING-INFRA-002.2-S006 |
+| QS-11 – Single command invocation | PROCESSING-INFRA-002.2-S001, PROCESSING-INFRA-002.2-S005 |
 | ch. 6.3 – Runtime invariants (Parser and Validator called once per entry) | PROCESSING-STORY-002-S005, PROCESSING-BE-002.1-S001, PROCESSING-BE-002.1-S002 |
 | ch. 8.1 – No entry silently dropped | PROCESSING-STORY-002-S004, PROCESSING-BE-002.1-S003 |
 | ch. 8.4 – Input format handling owned by Processor | PROCESSING-INFRA-002.3-S001 |
@@ -558,40 +568,51 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### PROCESSING-INFRA-001.1 – Test input file reading and entry splitting using unittest with temporary files
+#### PROCESSING-INFRA-001.1 – Test input file reading and entry splitting using pytest with temporary files
 
 **Story ID:** PROCESSING-INFRA-001.1
 **Parent story:** PROCESSING-STORY-001
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
-- `architecture/10-quality-requirements.md`, QS-07
 - `architecture/11-risks-and-technical-debt.md`, RISK-02, DEBT-01
+- Dockerfile (local Docker-based environment)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **TC-5 discrepancy:** The original TC-5 requirement specifies `unittest` as the test framework, but the approved Docker environment established in Module 4 uses `pytest`. This INFRA story documents that the test framework has been changed to pytest for Docker-based execution.
+>
+> **QS-07 discrepancy:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-07.
 
 **AS A** BankOCR developer,
-**I WANT** the Processor's file-reading and entry-splitting logic to be covered by `unittest` tests that use temporary input files,
+**I WANT** the Processor's file-reading and entry-splitting logic to be covered by `pytest` tests that use temporary input files,
 **SO THAT** format-error handling and correct entry boundaries are verified automatically.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test correctly splits a temporary file into the expected number of entries
 **Scenario ID:** PROCESSING-INFRA-001.1-S001
-**GIVEN** a `unittest` test case that creates a temporary input file containing a known number of well-formed account entries
+**GIVEN** a `pytest` test case that creates a temporary input file containing a known number of well-formed account entries
 **WHEN** the Processor's splitting logic is exercised against that file
 **THEN** the test asserts that the number and content of returned entry strings match the expected values
 
 ### SCENARIO 2: Test verifies that a malformed file produces a diagnostic and no entries
 **Scenario ID:** PROCESSING-INFRA-001.1-S002
-**GIVEN** a `unittest` test case that creates a temporary input file whose line count is not a multiple of four
+**GIVEN** a `pytest` test case that creates a temporary input file whose line count is not a multiple of four
 **WHEN** the Processor's splitting logic is exercised against that file
 **THEN** the test asserts that a diagnostic is reported and no entry strings are returned
 
 ### SCENARIO 3: Temporary files are cleaned up after each test
 **Scenario ID:** PROCESSING-INFRA-001.1-S003
-**GIVEN** a `unittest` test case that creates a temporary input file
+**GIVEN** a `pytest` test case that creates a temporary input file
 **WHEN** the test completes, whether passing or failing
 **THEN** the temporary file is removed from the file system, leaving no test artefacts on disk
+
+### SCENARIO 4: Execute input file reading and entry splitting tests from a fresh repository clone in Docker
+**Scenario ID:** PROCESSING-INFRA-001.1-S004
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed
+**WHEN** the Docker image is built with `docker build -t kata-tests .` and tests are executed with `docker run --rm kata-tests`
+**THEN** the build completes successfully, the test suite runs, and input file reading and entry splitting tests produce correct results without relying on host Python packages or virtual environments
 
 ---
 
@@ -699,18 +720,19 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | FR-1 – Read input file and split into four-line entries | PROCESSING-STORY-001, PROCESSING-BE-001.1, PROCESSING-BE-001.1-S001, PROCESSING-BE-001.2, PROCESSING-BE-001.2-S001, PROCESSING-BE-001.2-S002 |
 | TC-2 – Four-line entry format | PROCESSING-STORY-001-S001, PROCESSING-STORY-001-S002, PROCESSING-BE-001.2-S001, PROCESSING-BE-001.2-S002, PROCESSING-BE-001.2-S003 |
 | TC-4 – Plain-text files | PROCESSING-BE-001.1-S001, PROCESSING-INFRA-001.2-S001, PROCESSING-INFRA-001.2-S002 |
-| TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-001.1-S001 |
+| TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.1-S004 |
 | TC-3 – Standard library only | PROCESSING-INFRA-001.1-S001 |
-| TC-5 – unittest | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.3-S001 |
+| TC-5 – unittest | Note: Docker uses pytest, not unittest (PROCESSING-INFRA-001.1, PROCESSING-INFRA-001.3) – See story description for discrepancy details |
 | ADR-001 – Single CLI, no database or external services | PROCESSING-INFRA-001.2-S001, PROCESSING-INFRA-001.3-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-BE-001.1-S001, PROCESSING-BE-001.1-S003 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-001.1-S001 |
+| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.1-S004 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-07 requirement for dependency-free testing |
 | QS-11 – Single command invocation | PROCESSING-BE-001.1-S002, PROCESSING-INFRA-001.3-S001 |
 | ch. 6.1 – Runtime steps 1–2 (Processor reads and splits file) | PROCESSING-STORY-001-S001, PROCESSING-STORY-001-S002, PROCESSING-BE-001.1-S001, PROCESSING-BE-001.2-S001 |
 | ch. 8.4 – Input format handling owned by Processor | PROCESSING-STORY-001-S004, PROCESSING-BE-001.2-S003, PROCESSING-INFRA-001.3-S002 |
 | RISK-02 – Input file format validation not yet implemented | PROCESSING-STORY-001-S004, PROCESSING-BE-001.2-S003, PROCESSING-INFRA-001.1-S002, PROCESSING-INFRA-001.3-S002 |
 | DEBT-01 – Input file validation logic and tests are pending | PROCESSING-STORY-001-S004, PROCESSING-BE-001.2-S003, PROCESSING-INFRA-001.1-S002 |
 | DEBT-03 – No structured logging | PROCESSING-INFRA-001.3-S003 |
+| Dockerfile – Local Docker environment | PROCESSING-INFRA-001.1-S004 |
 
 ---
 
@@ -865,39 +887,47 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### PROCESSING-INFRA-003.1 – Test output file writing using unittest with temporary files
+#### PROCESSING-INFRA-003.1 – Test output file writing using pytest with temporary files
 
 **Story ID:** PROCESSING-INFRA-003.1
 **Parent story:** PROCESSING-STORY-003
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
-- `architecture/10-quality-requirements.md`, QS-07
+- `architecture/11-risks-and-technical-debt.md`, RISK-03
+- Dockerfile (local Docker-based environment)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **TC-5 discrepancy:** The original TC-5 requirement specifies `unittest` as the test framework, but the approved Docker environment established in Module 4 uses `pytest`. This INFRA story documents that the test framework has been changed to pytest for Docker-based execution.
+>
+> **QS-07 discrepancy:** The original QS-07 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-07 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-07.
 
 **AS A** BankOCR developer,
-**I WANT** the Processor's output file writing to be covered by `unittest` tests that read back a temporary output file and assert on its content,
+**I WANT** the Processor's output file writing to be covered by `pytest` tests that read back a temporary output file and assert on its content,
 **SO THAT** ordering, completeness, and annotation correctness of the output file are verified automatically.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test asserts that output file contains correct number of lines in correct order
 **Scenario ID:** PROCESSING-INFRA-003.1-S001
-**GIVEN** a `unittest` test case that runs the Processor against a temporary input file with a known number of entries
+**GIVEN** a `pytest` test case that runs the Processor against a temporary input file with a known number of entries
 **WHEN** the Processor writes the output file
 **THEN** the test reads the output file and asserts that it contains exactly the expected number of lines in the expected order
 
 ### SCENARIO 2: Test asserts correct annotations for VALID, ERR, and ILL entries
 **Scenario ID:** PROCESSING-INFRA-003.1-S002
-**GIVEN** a `unittest` test case whose temporary input file contains at least one VALID, one ERR, and one ILL account entry
+**GIVEN** a `pytest` test case whose temporary input file contains at least one VALID, one ERR, and one ILL account entry
 **WHEN** the Processor writes the output file
 **THEN** the test asserts that each result line carries the correct annotation: no suffix, ` ERR`, or ` ILL` respectively
 
-### SCENARIO 3: Temporary output files are cleaned up after each test
+### SCENARIO 3: Temporary files are cleaned up after each test
 **Scenario ID:** PROCESSING-INFRA-003.1-S003
-**GIVEN** a `unittest` test case that causes the Processor to write a temporary output file
+**GIVEN** a `pytest` test case that creates temporary input and output files
 **WHEN** the test completes, whether passing or failing
-**THEN** the temporary output file is removed from the file system, leaving no test artefacts on disk
+**THEN** both temporary files are removed from the container's file system, leaving no test artefacts on disk
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in PROCESSING-INFRA-001.1-S004. This story covers output file writing logic only.
 
 ---
 
@@ -910,6 +940,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/02-constraints.md`, Section 2.1 (TC-4)
 - `architecture/03-context-and-scope.md`, Section 3.3 (output file channel)
 - `architecture/09-architecture-decisions.md`, ADR-001 (no database or binary format), ADR-002 (file I/O confined to Processor)
+- Dockerfile (local Docker-based environment)
 
 **AS A** BankOCR developer,
 **I WANT** the Processor to write account results exclusively to a plain-text file on the local file system, with no database, binary format, or network destination involved,
@@ -934,6 +965,8 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **GIVEN** the CLI is invoked twice in sequence with different input files and different output file paths
 **WHEN** each invocation completes
 **THEN** each output file contains only the results from its corresponding invocation; no result data from one run appears in the other run's output file
+
+> **Docker volume mounts:** For portable output file handling, users should mount host directories using Docker volume mounts (`-v host:path:rw`) to access output files from the host machine. Application output files written to mounted directories persist across container runs, but no internal application state persists between container runs.
 
 ---
 
@@ -1007,11 +1040,12 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | TC-4 – Plain-text files | PROCESSING-BE-003.2-S001, PROCESSING-BE-003.2-S002, PROCESSING-BE-003.2-S003, PROCESSING-INFRA-003.2-S001 |
 | TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-003.1-S001 |
 | TC-3 – Standard library only | PROCESSING-INFRA-003.1-S001 |
-| TC-5 – unittest | PROCESSING-INFRA-003.1-S001, PROCESSING-INFRA-003.3-S001 |
+| TC-5 – unittest | PROCESSING-INFRA-003.1-S001, PROCESSING-INFRA-003.3-S001 – Note: Docker uses pytest, not unittest (see PROCESSING-INFRA-003.1 story description for discrepancy details) |
 | ADR-001 – Single CLI, no database or external services | PROCESSING-BE-003.2-S003, PROCESSING-INFRA-003.2-S001, PROCESSING-INFRA-003.3-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-003.2-S002 |
+| Dockerfile – Local Docker environment | PROCESSING-INFRA-003.2-S003 |
 | QS-04 – Output annotation accuracy | PROCESSING-STORY-003-S004, PROCESSING-INFRA-003.1-S002 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-003.1-S001 |
+| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-003.1-S001 – Note: Docker uses pytest (see PROCESSING-INFRA-003.1 story description for discrepancy details) |
 | QS-09 – Changing output format does not affect parsing or validation | PROCESSING-BE-003.1-S001, PROCESSING-BE-003.2-S001 |
 | ch. 6.1 – Step 8: Processor writes completed results file | PROCESSING-STORY-003-S001, PROCESSING-STORY-003-S002, PROCESSING-BE-003.1-S001 |
 | ch. 6.3 – Every entry produces exactly one output line | PROCESSING-STORY-003-S001, PROCESSING-BE-003.1-S003 |
@@ -1168,43 +1202,51 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 
 ### Infrastructure Stories
 
-#### PROCESSING-INFRA-005.1 – Test CLI argument handling using unittest
+#### PROCESSING-INFRA-005.1 – Test CLI argument handling using pytest inside Docker
 
 **Story ID:** PROCESSING-INFRA-005.1
 **Parent story:** PROCESSING-STORY-005
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
 - `architecture/10-quality-requirements.md`, QS-07, QS-11
+- Dockerfile (local Docker-based environment established in Module 4)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
+>
+> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
 
 **AS A** BankOCR developer,
-**I WANT** the CLI argument-parsing and entry-point logic to be covered by `unittest` tests that simulate command-line invocations,
+**I WANT** the CLI argument-parsing and entry-point logic to be covered by `pytest` tests executed inside Docker that simulate command-line invocations,
 **SO THAT** correct argument handling, usage diagnostics, and exit codes are verified automatically.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test confirms correct paths are extracted from a valid invocation
 **Scenario ID:** PROCESSING-INFRA-005.1-S001
-**GIVEN** a `unittest` test case that simulates a valid CLI invocation by supplying an input path and an output path
-**WHEN** the entry point's argument-parsing logic is exercised
+**GIVEN** a `pytest` test case executed inside Docker that simulates a valid CLI invocation by supplying an input path and an output path
+**WHEN** the entry point's argument-parsing logic is exercised inside the Docker container
 **THEN** the test asserts that both paths are extracted correctly and no error is raised
 
 ### SCENARIO 2: Test confirms a diagnostic and non-zero exit for a no-argument invocation
 **Scenario ID:** PROCESSING-INFRA-005.1-S002
-**GIVEN** a `unittest` test case that simulates a CLI invocation with no arguments
-**WHEN** the entry point's argument-parsing logic is exercised
+**GIVEN** a `pytest` test case executed inside Docker that simulates a CLI invocation with no arguments
+**WHEN** the entry point's argument-parsing logic is exercised inside the Docker container
 **THEN** the test asserts that a non-zero exit code is produced and a diagnostic message is present in stderr
 
-### SCENARIO 3: CLI tests run with no third-party dependencies
+### SCENARIO 3: Execute CLI tests from a fresh repository clone in Docker
 **Scenario ID:** PROCESSING-INFRA-005.1-S003
-**GIVEN** a machine with Python ≥ 3.12 and the BankOCR source present, with no third-party packages installed
-**WHEN** the CLI unit tests are executed with `python -m unittest`
-**THEN** the tests run to completion without an `ImportError` or missing-dependency error
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed
+**WHEN** the Docker image is built with `docker build -t kata-tests .` and CLI tests are executed with `docker run --rm kata-tests`
+**THEN** the build completes successfully, the CLI tests run, and argument-parsing tests produce correct results without relying on host Python packages or virtual environments
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in PROCESSING-INFRA-002.2-S006. This story covers CLI argument handling only.
 
 ---
 
-#### PROCESSING-INFRA-005.2 – Confirm deployment: source-only distribution, no build step, Python ≥ 3.12
+#### PROCESSING-INFRA-005.2 – Confirm deployment: source-only execution without compilation and portable Docker deployment
 
 **Story ID:** PROCESSING-INFRA-005.2
 **Parent story:** PROCESSING-STORY-005
@@ -1213,10 +1255,12 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 - `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3)
 - `architecture/07-deployment-view.md`, Sections 7.1, 7.2, 7.3
 - `architecture/10-quality-requirements.md`, QS-10, QS-11
+- Dockerfile (local Docker-based environment established in Module 4)
+- CI workflow (`.github/workflows/ci.yml`)
 
 **AS A** BankOCR developer,
-**I WANT** the application to be deployable by placing its source files on a machine with Python ≥ 3.12 and invoking the CLI directly, with no packaging, compilation, or installation step,
-**SO THAT** the deployment process matches the simplicity requirement of the architecture and no additional tooling is needed.
+**I WANT** the application to be deployable by placing its source files on a machine with Python ≥ 3.12 and invoking the CLI directly, or by building and running the Docker image on any compatible computer with Docker installed,
+**SO THAT** the deployment process matches the simplicity requirement of the architecture and no additional tooling is needed for source-only execution, while Docker enables portability across environments without requiring a host Python installation.
 
 #### Acceptance Scenarios
 
@@ -1226,7 +1270,7 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 **WHEN** the CLI is invoked with valid arguments
 **THEN** the application runs to completion without a `SyntaxError`, version-compatibility error, or missing-module error (TC-1)
 
-### SCENARIO 2: No wheel, egg, compiled extension, or configuration file is required
+### SCENARIO 2: No wheel, egg, compiled extension, or configuration file is required for source-only deployment
 **Scenario ID:** PROCESSING-INFRA-005.2-S002
 **GIVEN** the BankOCR source directory
 **WHEN** its contents are inspected
@@ -1238,9 +1282,15 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 **WHEN** every import statement is inspected
 **THEN** each resolves to either a Python standard-library module or another BankOCR source file; no third-party package is required at runtime (TC-3)
 
+### SCENARIO 4: Execute BankOCR CLI from a fresh repository clone in Docker with volume mounts
+**Scenario ID:** PROCESSING-INFRA-005.2-S004
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed, a portable input file at a known path relative to the repository on the host, and a writable output path relative to the repository on the host
+**WHEN** the application Docker image is built from the fresh repository clone and the BankOCR CLI is executed inside the container using the documented application invocation, with input and output directories mounted from repository-relative host paths to fixed container paths
+**THEN** the build completes successfully, the CLI executes inside Docker, produces the expected output file with correct annotations, exits with code 0, and the generated output file remains accessible on the host at the mounted output path; no host Python installation, virtual environment, untracked project files, or machine-specific configuration are needed
+
 ---
 
-#### PROCESSING-INFRA-005.3 – Confirm plain-text files as the sole I/O channel and event inapplicability
+#### PROCESSING-INFRA-005.3 – Confirm plain-text files as the sole I/O channel and event inapplicability in Docker and local execution
 
 **Story ID:** PROCESSING-INFRA-005.3
 **Parent story:** PROCESSING-STORY-005
@@ -1250,9 +1300,10 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 - `architecture/03-context-and-scope.md`, Section 3.3 (input and output channels: plain-text files; no network interfaces)
 - `architecture/09-architecture-decisions.md`, ADR-001 (no event infrastructure, no web interface)
 - `architecture/11-risks-and-technical-debt.md`, DEBT-03
+- Dockerfile (local Docker-based environment established in Module 4)
 
 **AS A** BankOCR developer,
-**I WANT** the CLI to accept file paths as its sole I/O arguments and communicate errors through stderr and exit codes only, with no event infrastructure involved,
+**I WANT** the CLI to accept file paths as its sole I/O arguments and communicate errors through stderr and exit codes only, with no event infrastructure involved, whether executed directly on Python or inside a Docker container,
 **SO THAT** the application's interaction model remains consistent with the approved architecture and requires no additional runtime services.
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the CLI layer. This story documents that determination and specifies that all user-facing communication uses stderr, stdout, file paths, and exit codes.
@@ -1267,7 +1318,7 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 
 ### SCENARIO 2: All user-facing communication uses stderr, stdout, and exit codes
 **Scenario ID:** PROCESSING-INFRA-005.3-S002
-**GIVEN** the CLI entry point and its invocation under both success and error conditions
+**GIVEN** the CLI entry point and its invocation under both success and error conditions, inside Docker or directly on Python
 **WHEN** all output channels are observed
 **THEN** diagnostic messages are written to stderr, any informational output to stdout, and results to the output file; no external service, socket, or message queue is written to
 
@@ -1321,6 +1372,8 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 | QS-10 – No unjustified dependencies | PROCESSING-BE-005.1-S003, PROCESSING-INFRA-005.2-S003 |
 | QS-11 – Application runs with a single command | PROCESSING-STORY-005-S001, PROCESSING-STORY-005-S002, PROCESSING-BE-005.1-S001, PROCESSING-BE-005.2-S001, PROCESSING-INFRA-005.2-S001 |
 | DEBT-03 – No structured logging | PROCESSING-INFRA-005.3-S003 |
+| Dockerfile – Local Docker environment | PROCESSING-INFRA-005.1-S003, PROCESSING-INFRA-005.2-S004, PROCESSING-INFRA-005.3-S002 |
+| PROCESSING-INFRA-002.2-S006 – Fresh-clone Docker testing | PROCESSING-INFRA-005.1-S003, PROCESSING-INFRA-005.2-S004 |
 
 ---
 
@@ -1466,40 +1519,46 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### PROCESSING-INFRA-004.1 – Test malformed input file handling with unittest
+#### PROCESSING-INFRA-004.1 – Test malformed input file handling with pytest inside Docker
 
 **Story ID:** PROCESSING-INFRA-004.1
 **Parent story:** PROCESSING-STORY-004
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-5: unittest)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
 - `architecture/10-quality-requirements.md`, QS-07 (testability)
 - `architecture/11-risks-and-technical-debt.md`, RISK-02 (mitigation: dedicated Processor tests)
+- Dockerfile (local Docker-based environment established in Module 4)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
 
 **AS A** BankOCR developer,
-**I WANT** the Processor's format validation logic to be covered by `unittest` tests that create temporary malformed input files and assert on the resulting diagnostics,
+**I WANT** the Processor's format validation logic to be covered by `pytest` tests executed inside Docker that create temporary malformed input files and assert on the resulting diagnostics,
 **SO THAT** format error handling is verified automatically and regressions are prevented.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test detects non-multiple-of-four line count error
 **Scenario ID:** PROCESSING-INFRA-004.1-S001
-**GIVEN** a `unittest` test case that creates a temporary input file with a line count not a multiple of four
-**WHEN** the Processor's validation logic is exercised against that file
+**GIVEN** a `pytest` test case executed inside Docker that creates a temporary input file with a line count not a multiple of four
+**WHEN** the Processor's validation logic is exercised against that file inside the Docker container
 **THEN** the test asserts that a diagnostic is written to stderr and no entries are produced
 
 ### SCENARIO 2: Test detects missing blank separator line
 **Scenario ID:** PROCESSING-INFRA-004.1-S002
-**GIVEN** a `unittest` test case that creates a temporary input file where a fourth line contains text instead of being blank
-**WHEN** the Processor's validation logic is exercised against that file
+**GIVEN** a `pytest` test case executed inside Docker that creates a temporary input file where a fourth line contains text instead of being blank
+**WHEN** the Processor's validation logic is exercised against that file inside the Docker container
 **THEN** the test asserts that a diagnostic is written to stderr identifying the problematic line and no entries are produced
 
 ### SCENARIO 3: Temporary malformed files are cleaned up after test
 **Scenario ID:** PROCESSING-INFRA-004.1-S003
-**GIVEN** a `unittest` test case that creates a temporary malformed input file
+**GIVEN** a `pytest` test case executed inside Docker that creates a temporary malformed input file
 **WHEN** the test completes, whether passing or failing
 **THEN** the temporary file is removed from the file system, leaving no test artefacts on disk
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in PROCESSING-INFRA-002.2-S006.
 
 ---
 
@@ -1512,22 +1571,25 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/03-context-and-scope.md`, Section 3.3 (no network interfaces, message queues, or external services)
 - `architecture/09-architecture-decisions.md`, ADR-001 (no event infrastructure)
 - `architecture/11-risks-and-technical-debt.md`, DEBT-03 (no structured logging)
+- Dockerfile (local Docker-based environment established in Module 4)
 
 **AS A** BankOCR developer,
-**I WANT** format validation diagnostics to be written to stderr with appropriate exit codes, without using message queues, logging frameworks, or external monitoring services,
+**I WANT** format validation diagnostics to be written to stderr with appropriate exit codes, without using message queues, logging frameworks, or external monitoring services, whether executed directly on Python or inside a Docker container,
 **SO THAT** the error reporting remains consistent with the approved architecture and requires no additional runtime infrastructure.
+
+> **Portable Docker CLI execution:** Shared portable Docker CLI execution scenarios are documented in PROCESSING-INFRA-005.2-S004.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Format error diagnostics are written to stderr
 **Scenario ID:** PROCESSING-INFRA-004.2-S001
-**GIVEN** the Processor detects a malformed input file
+**GIVEN** the Processor detects a malformed input file inside Docker or on Python ≥ 3.12
 **WHEN** it reports the diagnostic
 **THEN** the message is written to the standard error stream (sys.stderr), not to stdout, a log file, or an external service
 
 ### SCENARIO 2: Application exits with non-zero code on format error
 **Scenario ID:** PROCESSING-INFRA-004.2-S002
-**GIVEN** the CLI is invoked with a malformed input file
+**GIVEN** the CLI is invoked with a malformed input file inside Docker
 **WHEN** the Processor detects the format violation
 **THEN** the application exits with a non-zero exit code (e.g., 1) to signal failure to the calling shell
 
@@ -1548,28 +1610,29 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/05-building-block-view.md`, Section 5.2 (component responsibilities)
 - `architecture/08-crosscutting-concepts.md`, Section 8.1 (ERR and ILL classification vs format errors)
 - `architecture/09-architecture-decisions.md`, ADR-002 (Processor owns format validation; Parser owns glyph recognition; Validator owns checksum)
+- Dockerfile (local Docker-based environment established in Module 4)
 
 **AS A** BankOCR developer,
-**I WANT** format validation (four-line structure) to remain distinct from glyph recognition (Parser) and checksum validation (Validator), with clear ownership boundaries,
+**I WANT** format validation (four-line structure) to remain distinct from glyph recognition (Parser) and checksum validation (Validator), with clear ownership boundaries, whether executed directly on Python or inside a Docker container,
 **SO THAT** each component's responsibilities remain aligned with the architecture and format errors do not bleed into the ERR/ILL classification system.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Format validation occurs before Parser is called
 **Scenario ID:** PROCESSING-INFRA-004.3-S001
-**GIVEN** an input file with a format error
-**WHEN** the Processor executes its validation logic
+**GIVEN** an input file with a format error inside Docker
+**WHEN** the Processor executes its validation logic inside the container
 **THEN** the error is caught and reported before the Parser receives any entry string; the Parser is never called
 
 ### SCENARIO 2: Format errors are not represented as ERR or ILL statuses
 **Scenario ID:** PROCESSING-INFRA-004.3-S002
-**GIVEN** a malformed input file
+**GIVEN** a malformed input file inside Docker
 **WHEN** the Processor handles the error
 **THEN** it does not produce an output file with ERR or ILL annotations; those statuses are reserved for entries that pass format validation but fail glyph recognition or checksum
 
 ### SCENARIO 3: Parser and Validator have no format validation responsibilities
 **Scenario ID:** PROCESSING-INFRA-004.3-S003
-**GIVEN** the Parser and Validator source code
+**GIVEN** the Parser and Validator source code inside Docker
 **WHEN** their function signatures and documentation are inspected
 **THEN** they assume valid four-line entry format and nine-character account strings respectively; they contain no logic for validating file structure or line counts
 
@@ -1611,8 +1674,11 @@ Together, these stories ensure the Processor fulfills its complete responsibilit
 | Source | Story / Sub-story / Scenario |
 |--------|------------------------------|
 | FR-1 – Read input file and split into entries (implicit validation) | PROCESSING-STORY-004, PROCESSING-BE-004.1, PROCESSING-BE-004.1-S001, PROCESSING-BE-004.1-S002 |
-| TC-5 – unittest | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
+| TC-5 – unittest | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 – Note: Docker uses pytest (PROCESSING-INFRA-004.1) |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-004.3-S001, PROCESSING-INFRA-004.3-S003 |
+| Dockerfile – Local Docker environment | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002, PROCESSING-INFRA-004.2-S001, PROCESSING-INFRA-004.2-S002, PROCESSING-INFRA-004.3-S001, PROCESSING-INFRA-004.3-S002, PROCESSING-INFRA-004.3-S003 |
+| PROCESSING-INFRA-002.2-S006 – Fresh-clone Docker testing | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
+| PROCESSING-INFRA-005.2-S004 – Portable Docker CLI execution | PROCESSING-INFRA-004.2-S001, PROCESSING-INFRA-004.2-S002 |
 | ch. 8.4 – Input format handling owned by Processor | PROCESSING-STORY-004-S001, PROCESSING-STORY-004-S002, PROCESSING-BE-004.1-S001, PROCESSING-BE-004.1-S002 |
 | QS-04 – Output annotation accuracy (corollary: format errors reported clearly) | PROCESSING-STORY-004-S003, PROCESSING-BE-004.2-S003 |
 | QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
