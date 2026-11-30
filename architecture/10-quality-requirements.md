@@ -71,28 +71,28 @@ BankOCR Quality
 
 | Field | Detail |
 |-------|--------|
-| **Stimulus** | A developer writes a unit test for the Parser |
-| **Context** | Development environment; `unittest` only |
+| **Stimulus** | A developer writes a unit test for the Parser using pytest |
+| **Context** | Development environment; pytest or unittest supported |
 | **Response** | The test passes a multi-line string directly to the Parser and asserts on the returned account string; no file is created or read |
-| **Response measure** | The test requires zero file fixtures, zero mock objects, and zero external dependencies |
+| **Response measure** | The test requires zero file fixtures, zero mock objects, and zero external dependencies beyond pytest |
 
 ### QS-06: Validator tested without file I/O
 
 | Field | Detail |
 |-------|--------|
-| **Stimulus** | A developer writes a unit test for the Validator |
-| **Context** | Development environment; `unittest` only |
+| **Stimulus** | A developer writes a unit test for the Validator using pytest |
+| **Context** | Development environment; pytest or unittest supported |
 | **Response** | The test passes a nine-character string directly to the Validator and asserts on the returned status |
-| **Response measure** | The test requires zero file fixtures, zero mock objects, and zero external dependencies |
+| **Response measure** | The test requires zero file fixtures, zero mock objects, and zero external dependencies beyond pytest |
 
-### QS-07: Full test suite runs with no external dependencies
+### QS-07: Full test suite runs with no external runtime dependencies
 
 | Field | Detail |
 |-------|--------|
-| **Stimulus** | A developer runs the full test suite on a machine with Python ≥ 3.12 and no additional packages installed |
-| **Context** | CI or local development |
+| **Stimulus** | A developer runs the full test suite in Docker or CI using pytest |
+| **Context** | CI or development environment; application runtime requires only Python standard library |
 | **Response** | All tests execute and produce a pass or fail result |
-| **Response measure** | No `ImportError`, no missing dependency, no network call required to complete the suite |
+| **Response measure** | No `ImportError` for runtime, no network call required; pytest is the sole test-time dependency |
 
 ---
 
