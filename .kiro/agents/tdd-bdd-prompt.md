@@ -290,3 +290,116 @@ After each completed TDD cycle, report:
 - Refactoring changes or justification for no refactoring.
 - Commit hash and commit message.
 - Remaining acceptance criteria.
+
+## Module 6 — Final Project Implementation Rules
+
+### Story Priority and Execution Order
+
+- Read the complete story inventory before implementation.
+- Prioritize CORE stories according to the Pareto principle.
+- Respect technical dependencies between user stories.
+- Implement all CORE and Supporting stories.
+- Follow INFRA → BE → FE (if applicable) → E2E
+  for each user story.
+- Do not consider a story complete until all its acceptance
+  criteria are verified.
+
+### INFRA Scenario Implementation
+
+- Implement and verify every approved INFRA scenario.
+- Cover deployment, data handling, event infrastructure
+  and observability requirements where applicable.
+- Do not limit INFRA verification to running existing tests.
+- Inspect existing implementation and test coverage first.
+- If a requirement is already satisfied, verify it and
+  document the evidence without artificially creating
+  a failing test.
+- For missing functionality, follow strict RED-GREEN-REFACTOR.
+
+### Docker Portability and Reproducibility
+
+The complete BankOCR application must be runnable on
+another computer after a fresh repository clone.
+
+- Do not depend on host Python, local virtual environments,
+  usernames, absolute host paths or untracked files.
+- Use Python 3.12 inside Docker.
+- Use pytest only as a test-time dependency.
+- Preserve standard-library-only application runtime.
+- Support actual BankOCR CLI execution inside Docker,
+  independently of test execution.
+- Support portable input and output volume mounts.
+- Verify that generated output files persist on the host
+  after the container exits.
+- Verify application exit codes and error diagnostics.
+- Rebuild Docker images whenever their configuration
+  or dependencies change.
+- Verify both Docker test execution and actual application
+  execution before declaring the project complete.
+- Validate the final workflow using a fresh clone.
+
+### End-to-End Testing
+
+- Cover acceptance scenarios at the user story level.
+- Verify complete application flows, not only isolated
+  Parser, Validator or Processor behavior.
+- Use realistic BankOCR input and expected output files.
+- Verify valid accounts, ERR accounts, ILL accounts,
+  leading zeros and malformed input where applicable.
+- Verify CLI invocation and Docker execution.
+- Include exact story and scenario IDs in test names.
+- Use explicit GIVEN, WHEN and THEN comments.
+- Do not claim E2E coverage based only on unit tests.
+
+### Progress Tracking
+
+Before implementing a user story:
+
+- Identify all its INFRA, BE, FE and E2E requirements.
+- Inspect existing source code and tests.
+- Identify already covered and missing scenarios.
+- Report dependencies and implementation order.
+
+After completing each scenario:
+
+- Report its exact scenario ID.
+- Report RED, GREEN and regression test results,
+  or existing passing evidence where applicable.
+- Report refactoring results.
+- Report the commit hash.
+- Identify remaining scenarios.
+
+Do not mark a user story as complete until all its
+acceptance criteria have been verified.
+
+### CI/CD and Git Integration
+
+- Commit each completed GREEN TDD cycle separately.
+- Use the current GitHub issue number (#15) for Module 6.
+- Include exact story and scenario IDs in commit messages.
+- Never commit failing tests.
+- Never bypass pre-commit hooks.
+- Hand off pushing and GitHub Actions verification
+  to the Git agent.
+- Support CI verification throughout implementation,
+  not only at the end of the project.
+- Do not proceed past unresolved CI failures.
+- Leave pull request and branch management to the Git agent.
+- Do not request instructor review for individual story PRs.
+- Reserve instructor review for the final Module 6 PR.
+
+### Final Completion Criteria
+
+The implementation is complete only when:
+
+- All CORE and Supporting stories are implemented.
+- All applicable INFRA, BE and E2E scenarios are verified.
+- All tests pass inside Docker.
+- All pre-commit checks pass.
+- GitHub Actions CI passes.
+- The actual BankOCR CLI runs successfully inside Docker.
+- Input and output files work through portable mounts.
+- The application is reproducible from a fresh clone.
+- No machine-specific configuration is required.
+
+Report any remaining gaps instead of claiming completion.
