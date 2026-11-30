@@ -166,7 +166,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Parent story:** PROCESSING-STORY-002
 **Priority:** CORE
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
 - `architecture/10-quality-requirements.md`, QS-07
 - `architecture/11-risks-and-technical-debt.md`, RISK-03 (no integration test covers the full pipeline end-to-end)
@@ -179,7 +179,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 > **Mitigation of RISK-03:** The architecture identifies (`architecture/11-risks-and-technical-debt.md`, RISK-03) that isolated unit tests alone do not detect errors in the Processor's coordination or output formatting. This sub-story directly addresses that risk by requiring at least one end-to-end test with file I/O, as permitted by the testability convention in `architecture/08-crosscutting-concepts.md`, Section 8.3.
 >
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -323,7 +323,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the PROCESSING domain. This story documents that determination explicitly and specifies the observability mechanisms that apply in the Docker environment and for CLI execution.
 >
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -400,7 +400,7 @@ These crossings are string-valued handoffs, not object references, consistent wi
 | TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-002.2-S003, PROCESSING-INFRA-002.2-S006 |
 | TC-3 – Standard library only | PROCESSING-INFRA-002.2-S002 |
 | TC-4 – Plain-text files | PROCESSING-INFRA-002.3-S001, PROCESSING-INFRA-002.3-S002, PROCESSING-INFRA-002.3-S003 |
-| TC-5 – unittest | Note: Docker uses pytest, not unittest (PROCESSING-INFRA-002.1) |
+| TC-5 – pytest | PROCESSING-INFRA-002.1 |
 | ADR-001 – Single CLI, no external services | PROCESSING-INFRA-002.4-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-002.3-S001, PROCESSING-INFRA-002.3-S002, PROCESSING-INFRA-002.3-S003 |
 | Dockerfile – Local Docker environment | PROCESSING-INFRA-002.1-S001, PROCESSING-INFRA-002.1-S004, PROCESSING-INFRA-002.2-S001, PROCESSING-INFRA-002.2-S004, PROCESSING-INFRA-002.2-S006 |
@@ -408,7 +408,7 @@ These crossings are string-valued handoffs, not object references, consistent wi
 | PROCESSING-INFRA-005.1 – CLI invocation and file processing | PROCESSING-INFRA-002.2-S005 |
 | PROCESSING-INFRA-005.2 – Application exit code verification | PROCESSING-INFRA-002.4-S002 |
 | QS-04 – Output annotation accuracy | PROCESSING-STORY-002-S001, PROCESSING-STORY-002-S002, PROCESSING-STORY-002-S003, PROCESSING-BE-002.2-S001, PROCESSING-BE-002.2-S002, PROCESSING-BE-002.2-S003 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-002.4-S001, PROCESSING-INFRA-002.4-S005 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-7 requirement for dependency-free testing |
+| QS-07 – Test suite runs with no external runtime dependencies | PROCESSING-INFRA-002.4-S001, PROCESSING-INFRA-002.4-S005 |
 | QS-08 – Changing digit recognition does not affect validation | PROCESSING-INFRA-002.3-S001 |
 | QS-09 – Changing output format does not affect parsing or validation | PROCESSING-BE-002.2-S001, PROCESSING-BE-002.2-S002, PROCESSING-BE-002.2-S003 |
 | QS-10 – No unjustified dependencies | PROCESSING-INFRA-002.2-S002, PROCESSING-INFRA-002.2-S006 |
@@ -580,9 +580,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - Dockerfile (local Docker-based environment)
 - CI workflow (`.github/workflows/ci.yml`)
 
-> **TC-5 discrepancy:** The original TC-5 requirement specifies `unittest` as the test framework, but the approved Docker environment established in Module 4 uses `pytest`. This INFRA story documents that the test framework has been changed to pytest for Docker-based execution.
->
-> **QS-07 discrepancy:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-07.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
 **I WANT** the Processor's file-reading and entry-splitting logic to be covered by `pytest` tests that use temporary input files,
@@ -624,6 +622,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Architecture references:**
 - `architecture/02-constraints.md`, Section 2.1 (TC-4)
 - `architecture/03-context-and-scope.md`, Section 3.3 (plain-text file input channel)
+- `architecture/07-deployment-view.md`, Sections 7.1, 7.3, 7.4 (portable volume mounts, output persistence)
 - `architecture/09-architecture-decisions.md`, ADR-001 (no database or binary format)
 
 **AS A** BankOCR developer,
@@ -722,10 +721,10 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | TC-4 – Plain-text files | PROCESSING-BE-001.1-S001, PROCESSING-INFRA-001.2-S001, PROCESSING-INFRA-001.2-S002 |
 | TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.1-S004 |
 | TC-3 – Standard library only | PROCESSING-INFRA-001.1-S001 |
-| TC-5 – unittest | Note: Docker uses pytest, not unittest (PROCESSING-INFRA-001.1, PROCESSING-INFRA-001.3) – See story description for discrepancy details |
+| TC-5 – pytest | PROCESSING-INFRA-001.1, PROCESSING-INFRA-001.3 |
 | ADR-001 – Single CLI, no database or external services | PROCESSING-INFRA-001.2-S001, PROCESSING-INFRA-001.3-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-BE-001.1-S001, PROCESSING-BE-001.1-S003 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.1-S004 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-07 requirement for dependency-free testing |
+| QS-07 – Test suite runs with no external runtime dependencies | PROCESSING-INFRA-001.1-S001, PROCESSING-INFRA-001.1-S004 |
 | QS-11 – Single command invocation | PROCESSING-BE-001.1-S002, PROCESSING-INFRA-001.3-S001 |
 | ch. 6.1 – Runtime steps 1–2 (Processor reads and splits file) | PROCESSING-STORY-001-S001, PROCESSING-STORY-001-S002, PROCESSING-BE-001.1-S001, PROCESSING-BE-001.2-S001 |
 | ch. 8.4 – Input format handling owned by Processor | PROCESSING-STORY-001-S004, PROCESSING-BE-001.2-S003, PROCESSING-INFRA-001.3-S002 |
@@ -899,9 +898,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - Dockerfile (local Docker-based environment)
 - CI workflow (`.github/workflows/ci.yml`)
 
-> **TC-5 discrepancy:** The original TC-5 requirement specifies `unittest` as the test framework, but the approved Docker environment established in Module 4 uses `pytest`. This INFRA story documents that the test framework has been changed to pytest for Docker-based execution.
->
-> **QS-07 discrepancy:** The original QS-07 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-07 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-07.
+> **TC-5 and QS-07 clarification:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency only. The Docker setup uses pytest for testing but does not require it for runtime execution. TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) are satisfied because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
 **I WANT** the Processor's output file writing to be covered by `pytest` tests that read back a temporary output file and assert on its content,
@@ -939,6 +936,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Architecture references:**
 - `architecture/02-constraints.md`, Section 2.1 (TC-4)
 - `architecture/03-context-and-scope.md`, Section 3.3 (output file channel)
+- `architecture/07-deployment-view.md`, Sections 7.1, 7.3, 7.4 (portable volume mounts, output persistence)
 - `architecture/09-architecture-decisions.md`, ADR-001 (no database or binary format), ADR-002 (file I/O confined to Processor)
 - Dockerfile (local Docker-based environment)
 
@@ -1040,12 +1038,12 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | TC-4 – Plain-text files | PROCESSING-BE-003.2-S001, PROCESSING-BE-003.2-S002, PROCESSING-BE-003.2-S003, PROCESSING-INFRA-003.2-S001 |
 | TC-1 – Python ≥ 3.12 | PROCESSING-INFRA-003.1-S001 |
 | TC-3 – Standard library only | PROCESSING-INFRA-003.1-S001 |
-| TC-5 – unittest | PROCESSING-INFRA-003.1-S001, PROCESSING-INFRA-003.3-S001 – Note: Docker uses pytest, not unittest (see PROCESSING-INFRA-003.1 story description for discrepancy details) |
+| TC-5 – pytest | PROCESSING-INFRA-003.1-S001, PROCESSING-INFRA-003.3-S001 |
 | ADR-001 – Single CLI, no database or external services | PROCESSING-BE-003.2-S003, PROCESSING-INFRA-003.2-S001, PROCESSING-INFRA-003.3-S003 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-003.2-S002 |
 | Dockerfile – Local Docker environment | PROCESSING-INFRA-003.2-S003 |
 | QS-04 – Output annotation accuracy | PROCESSING-STORY-003-S004, PROCESSING-INFRA-003.1-S002 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-003.1-S001 – Note: Docker uses pytest (see PROCESSING-INFRA-003.1 story description for discrepancy details) |
+| QS-07 – Test suite runs with no external runtime dependencies | PROCESSING-INFRA-003.1-S001 |
 | QS-09 – Changing output format does not affect parsing or validation | PROCESSING-BE-003.1-S001, PROCESSING-BE-003.2-S001 |
 | ch. 6.1 – Step 8: Processor writes completed results file | PROCESSING-STORY-003-S001, PROCESSING-STORY-003-S002, PROCESSING-BE-003.1-S001 |
 | ch. 6.3 – Every entry produces exactly one output line | PROCESSING-STORY-003-S001, PROCESSING-BE-003.1-S003 |
@@ -1208,15 +1206,13 @@ BankOCR is a command-line application without a graphical frontend. The CLI itse
 **Parent story:** PROCESSING-STORY-005
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
 - `architecture/10-quality-requirements.md`, QS-07, QS-11
 - Dockerfile (local Docker-based environment established in Module 4)
 - CI workflow (`.github/workflows/ci.yml`)
 
-> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
->
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
 **I WANT** the CLI argument-parsing and entry-point logic to be covered by `pytest` tests executed inside Docker that simulate command-line invocations,
@@ -1525,14 +1521,14 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Parent story:** PROCESSING-STORY-004
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Processor tests may use temporary files)
 - `architecture/10-quality-requirements.md`, QS-07 (testability)
 - `architecture/11-risks-and-technical-debt.md`, RISK-02 (mitigation: dedicated Processor tests)
 - Dockerfile (local Docker-based environment established in Module 4)
 - CI workflow (`.github/workflows/ci.yml`)
 
-> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
 **I WANT** the Processor's format validation logic to be covered by `pytest` tests executed inside Docker that create temporary malformed input files and assert on the resulting diagnostics,
@@ -1674,14 +1670,14 @@ Together, these stories ensure the Processor fulfills its complete responsibilit
 | Source | Story / Sub-story / Scenario |
 |--------|------------------------------|
 | FR-1 – Read input file and split into entries (implicit validation) | PROCESSING-STORY-004, PROCESSING-BE-004.1, PROCESSING-BE-004.1-S001, PROCESSING-BE-004.1-S002 |
-| TC-5 – unittest | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 – Note: Docker uses pytest (PROCESSING-INFRA-004.1) |
+| TC-5 – pytest | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
 | ADR-002 – File I/O confined to Processor | PROCESSING-INFRA-004.3-S001, PROCESSING-INFRA-004.3-S003 |
 | Dockerfile – Local Docker environment | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002, PROCESSING-INFRA-004.2-S001, PROCESSING-INFRA-004.2-S002, PROCESSING-INFRA-004.3-S001, PROCESSING-INFRA-004.3-S002, PROCESSING-INFRA-004.3-S003 |
 | PROCESSING-INFRA-002.2-S006 – Fresh-clone Docker testing | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
 | PROCESSING-INFRA-005.2-S004 – Portable Docker CLI execution | PROCESSING-INFRA-004.2-S001, PROCESSING-INFRA-004.2-S002 |
 | ch. 8.4 – Input format handling owned by Processor | PROCESSING-STORY-004-S001, PROCESSING-STORY-004-S002, PROCESSING-BE-004.1-S001, PROCESSING-BE-004.1-S002 |
 | QS-04 – Output annotation accuracy (corollary: format errors reported clearly) | PROCESSING-STORY-004-S003, PROCESSING-BE-004.2-S003 |
-| QS-07 – Test suite runs with no external dependencies | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
+| QS-07 – Test suite runs with no external runtime dependencies | PROCESSING-INFRA-004.1-S001, PROCESSING-INFRA-004.1-S002 |
 | RISK-02 – Input file format validation logic is not yet implemented | PROCESSING-STORY-004, PROCESSING-BE-004.1, PROCESSING-INFRA-004.1 |
 | DEBT-01 – Input file validation logic and tests pending | PROCESSING-STORY-004, PROCESSING-BE-004.1, PROCESSING-BE-004.2, PROCESSING-INFRA-004.1 |
 | ch. 6.3 – Runtime invariants (format validation before processing) | PROCESSING-STORY-004-S004, PROCESSING-BE-004.1-S003, PROCESSING-INFRA-004.3-S001 |
