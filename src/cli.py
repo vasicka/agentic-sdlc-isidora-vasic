@@ -35,6 +35,10 @@ def main():
         # Format error: print diagnostic to stderr without traceback
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
+    except FileNotFoundError as e:
+        # Missing input file: print diagnostic to stderr without traceback
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

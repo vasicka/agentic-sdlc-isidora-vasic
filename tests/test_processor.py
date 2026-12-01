@@ -524,6 +524,21 @@ def test_processing_be_005_2_s002_pipeline_failure_propagates_non_zero_exit_code
         result.returncode != 0
     ), "CLI should exit with non-zero code when input file does not exist"
 
+    # PROCESSING-BE-001.1-S002: Clear diagnostic identifying missing file
+    assert (
+        str(missing_input) in result.stderr
+    ), "stderr should identify the missing input file path"
+
+    # No traceback in stderr (clean error handling)
+    assert (
+        "Traceback" not in result.stderr
+    ), "stderr should not contain traceback for missing file error"
+
+    # No output file created when input file is missing
+    assert (
+        not output_file.exists()
+    ), "Output file should not be created when input file does not exist"
+
 
 def test_processing_infra_005_2_s004_docker_volume_mounts_execute_cli_end_to_end(
     tmp_path,
