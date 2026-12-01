@@ -25,3 +25,19 @@ def test_validation_be_001_1_s001_valid_account_returns_valid():
 
     # THEN
     assert result == "VALID"
+
+
+def test_validation_be_001_1_s002_checksum_failing_account_returns_err():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "123456780"
+    # Known non-zero checksum (2):
+    # (9*1 + 8*2 + 7*3 + 6*4 + 5*5 + 4*6 + 3*7 + 2*8 + 1*0) = 167
+    # 167 mod 11 = 2 (non-zero)
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "ERR"
