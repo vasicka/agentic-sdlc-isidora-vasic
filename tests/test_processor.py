@@ -1,0 +1,24 @@
+def test_processing_be_001_1_s001_read_input_file_returns_lines(tmp_path):
+    from src.processor import read_input_file
+
+    # GIVEN
+    # A temporary input file with one account entry (4 lines)
+    input_file = tmp_path / "input.txt"
+    input_file.write_text(
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+    )
+
+    # WHEN
+    result = read_input_file(str(input_file))
+
+    # THEN
+    # Returns list of lines (without trailing newlines)
+    assert result == [
+        " _  _  _  _  _  _  _  _  _ ",
+        "| || || || || || || || || |",
+        "|_||_||_||_||_||_||_||_||_|",
+        "",
+    ]
