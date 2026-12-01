@@ -185,3 +185,34 @@ def test_parsing_be_001_1_s003_given_entry_with_leading_zero_preserves_leading_z
 
     # THEN
     assert result == "012345678"
+
+
+def test_parsing_infra_002_1_s001_single_unrecognised_glyph_placeholder():
+    from src.parser import parse_entry
+
+    # GIVEN
+    # Original valid entry for 123456789
+    entry = (
+        "    _  _     _  _  _  _  _ ",
+        "  | _| _||_||_ |_   ||_||_|",
+        "  ||_  _|  | _||_|  ||_| _|",
+        "",
+    )
+    # Replace positions 12:15 with "   " (3 spaces) to make position 4 (d5) unrecognised
+    row1 = entry[0][:12] + "   " + entry[0][15:]
+    row2 = entry[1][:12] + "   " + entry[1][15:]
+    row3 = entry[2][:12] + "   " + entry[2][15:]
+    entry_modified = (row1, row2, row3, "")
+
+    # Verify each of the first three rows has 27 characters
+    assert len(row1) == 27
+    assert len(row2) == 27
+    assert len(row3) == 27
+
+    # WHEN
+    result = parse_entry(entry_modified)
+
+    # THEN
+    # Position 4 (0-indexed) should be "?" (unrecognised)
+    # Expected: "1234?6789"
+    assert result == "1234?6789"

@@ -19,7 +19,7 @@ def recognise_digit(glyph):
         return "8"
     elif glyph == (" _ ", "|_|", " _|"):
         return "9"
-    return "0"
+    return "?"
 
 
 def parse_entry(entry):
