@@ -489,6 +489,53 @@ def test_processing_be_005_1_s002_cli_missing_argument():
     ), "stderr should identify the missing argument"
 
 
+def test_processing_infra_003_3_s002_output_file_write_failure_reports_diagnostic(
+    tmp_path,
+):
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # Valid input file with well-formed account entries
+    input_file = tmp_path / "input.txt"
+    input_file.write_text(
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+    )
+    # Output path with nonexistent parent directory
+    output_file = tmp_path / "nonexistent_dir" / "output.txt"
+
+    # WHEN
+    # Run CLI with valid input but unwritable output path
+    result = subprocess.run(  # nosec B603, B607
+        [sys.executable, "-m", "src.cli", str(input_file), str(output_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-INFRA-003.3-S002: Diagnostic on stderr, non-zero exit
+    assert (
+        result.returncode != 0
+    ), "CLI should exit with non-zero code on output write failure"
+
+    # Clear diagnostic identifying output file path
+    assert (
+        str(output_file) in result.stderr
+    ), "stderr should identify the output file path"
+
+    # No traceback in stderr
+    assert "Traceback" not in result.stderr, "stderr should not contain traceback"
+
+    # No output file created
+    assert (
+        not output_file.exists()
+    ), "Output file should not be created on write failure"
+
+
 def test_processing_be_005_2_s002_pipeline_failure_propagates_non_zero_exit_code(
     tmp_path,
 ):
