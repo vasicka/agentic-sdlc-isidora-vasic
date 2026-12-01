@@ -373,3 +373,30 @@ def test_processing_infra_004_3_s001_fail_fast_before_parser_validator(
     assert (
         not output_file.exists()
     ), "Output file should not be created when format validation fails"
+
+
+def test_processing_infra_005_1_s002_no_args():
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # A CLI invocation with no arguments
+    # WHEN
+    # Run CLI via subprocess with no arguments
+    result = subprocess.run(  # nosec B603
+        [sys.executable, "-m", "src.cli"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-INFRA-005.1-S002: Test confirms a diagnostic and non-zero exit
+    # PROCESSING-BE-005.1-S002: Reject an invocation with no arguments
+    # Non-zero exit code
+    assert (
+        result.returncode != 0
+    ), "CLI should exit with non-zero code when no arguments provided"
+
+    # Diagnostic message in stderr containing "usage:"
+    assert "usage:" in result.stderr.lower(), "stderr should contain usage message"
