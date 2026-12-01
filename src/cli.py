@@ -10,6 +10,7 @@ from src.processor import process_entries
 def main():
     """Parse command-line arguments and invoke the Processor."""
     import argparse
+    import sys
 
     parser = argparse.ArgumentParser(
         prog="bankocr",
@@ -28,7 +29,12 @@ def main():
 
     args = parser.parse_args()
 
-    process_entries(args.input_path, args.output_path)
+    try:
+        process_entries(args.input_path, args.output_path)
+    except ValueError as e:
+        # Format error: print diagnostic to stderr without traceback
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

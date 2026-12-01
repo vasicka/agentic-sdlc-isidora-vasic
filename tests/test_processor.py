@@ -402,6 +402,62 @@ def test_processing_infra_005_1_s002_no_args():
     assert "usage:" in result.stderr.lower(), "stderr should contain usage message"
 
 
+def test_processing_story_004_s003_cli_malformed_input_reports_format_error(
+    tmp_path,
+):
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # CLI with valid argument syntax (both paths present)
+    # but input file has wrong line count (not a multiple of 4)
+    malformed_input = tmp_path / "malformed.txt"
+    # Create file with 5 lines (not a multiple of 4)
+    malformed_input.write_text(
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        "some extra line\n"  # 5th line - causes format error
+    )
+    output_file = tmp_path / "output.txt"
+
+    # WHEN
+    # Run CLI with valid arguments but malformed input file
+    result = subprocess.run(  # nosec B603, B607
+        [sys.executable, "-m", "src.cli", str(malformed_input), str(output_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-STORY-004-S003: Format error diagnostic, not argument error
+    # Non-zero exit code
+    assert result.returncode != 0, "CLI should exit with non-zero code for format error"
+
+    # Clear format error diagnostic on stderr
+    # Should NOT contain usage message (argument parsing problem)
+    assert (
+        "usage:" not in result.stderr.lower()
+    ), "stderr should not show usage for format error"
+
+    # Should NOT contain traceback
+    assert "Traceback" not in result.stderr, "stderr should not contain traceback"
+
+    # Should contain format-related diagnostic
+    # PROCESSING-BE-004.2-S001: Report line count error with total and expected count
+    assert "5" in result.stderr, "stderr should include actual line count (5)"
+    assert (
+        "multiple of four" in result.stderr.lower()
+    ), "stderr should mention required constraint"
+
+    # No output file is created (fail-fast prevents output generation)
+    assert (
+        not output_file.exists()
+    ), "Output file should not be created for malformed input"
+
+
 def test_processing_be_005_1_s002_cli_missing_argument():
     import subprocess  # nosec B404
     import sys
