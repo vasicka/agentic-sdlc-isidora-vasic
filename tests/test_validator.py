@@ -72,3 +72,18 @@ def test_validation_be_001_1_s003_correct_positional_weights():
 
     # THEN
     assert result == "VALID"
+
+
+def test_validation_be_001_2_s002_multiple_placeholders_returns_ill():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "1?3?5?7?9"
+    # Multiple placeholders at positions 2, 4, 6, 8
+    # All positions: d1=1, d2=?, d3=3, d4=?, d5=5, d6=?, d7=7, d8=?, d9=9
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "ILL"
