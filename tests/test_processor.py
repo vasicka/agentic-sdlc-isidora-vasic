@@ -99,3 +99,51 @@ def test_processing_be_001_2_s003_reject_file_with_non_multiple_of_four_lines():
 
     # THEN diagnostic message identifies the format error
     assert "multiple of four" in str(exc_info.value)
+
+
+def test_processing_infra_002_1_s002_end_to_end_pipeline_with_annotation(tmp_path):
+    from src.processor import process_entries
+
+    # GIVEN
+    # A temporary input file with VALID, ERR, and ILL entries
+    # OCR glyphs are 3 characters wide, 9 digits per entry = 27 characters per row
+    # Entry 1: 000000000 -> VALID (checksum passes)
+    # Entry 2: 000000001 -> ERR (checksum fails)
+    # Entry 3: 00000000? -> ILL (last digit unrecognised)
+    input_file = tmp_path / "input.txt"
+    input_file.write_text(
+        # Entry 1: 000000000 -> VALID
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        # Entry 2: 000000001 -> ERR (checksum fails)
+        " _  _  _  _  _  _  _  _    \n"
+        "| || || || || || || || |  |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+        # Entry 3: 00000000? -> ILL (last digit unrecognised)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+    )
+    output_file = tmp_path / "output.txt"
+
+    # WHEN
+    # Full pipeline execution via Processor
+    process_entries(str(input_file), str(output_file))
+
+    # THEN
+    # Verify complete output file content
+    output_lines = output_file.read_text().splitlines()
+
+    # Entry 1: 000000000 VALID (no annotation)
+    assert output_lines[0] == "000000000"
+    # Entry 2: 000000001 ERR (checksum fails)
+    assert output_lines[1] == "000000001 ERR"
+    # Entry 3: 00000000? ILL (placeholder present)
+    assert output_lines[2] == "00000000? ILL"
+
+    # Verify entry order preserved (no dropped or duplicated entries)
+    assert len(output_lines) == 3

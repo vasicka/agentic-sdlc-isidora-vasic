@@ -27,3 +27,31 @@ def split_into_entries(lines: list[str]) -> list[tuple[str, str, str, str]]:
         )
         entries.append(entry)
     return entries
+
+
+def process_entries(input_path: str, output_path: str) -> None:
+    """Process input file through parse-validate-record pipeline.
+
+    Writes one annotated result line per entry to the output file.
+    VALID entries have no annotation, ERR entries are suffixed with ' ERR',
+    ILL entries are suffixed with ' ILL'.
+    """
+    from src.parser import parse_entry
+    from src.validator import validate_account
+
+    lines = read_input_file(input_path)
+    entries = split_into_entries(lines)
+
+    with open(output_path, "w") as f:
+        for entry in entries:
+            account_string = parse_entry(entry)
+            status = validate_account(account_string)
+
+            if status == "VALID":
+                result_line = account_string
+            elif status == "ERR":
+                result_line = f"{account_string} ERR"
+            elif status == "ILL":
+                result_line = f"{account_string} ILL"
+
+            f.write(result_line + "\n")
