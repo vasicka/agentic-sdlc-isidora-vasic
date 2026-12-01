@@ -400,3 +400,169 @@ def test_processing_infra_005_1_s002_no_args():
 
     # Diagnostic message in stderr containing "usage:"
     assert "usage:" in result.stderr.lower(), "stderr should contain usage message"
+
+
+def test_processing_be_005_1_s002_cli_missing_argument():
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # A CLI invocation with only one required argument (missing output_path)
+    # WHEN
+    # Run CLI via subprocess with only one argument
+    result = subprocess.run(  # nosec B603, B607
+        [sys.executable, "-m", "src.cli", "/tmp/input.txt"],  # nosec B108
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-STORY-005-S004: Missing required argument → diagnostic + non-zero exit
+    # PROCESSING-BE-005.1-S002: Reject invocation with no/missing arguments
+    # Non-zero exit code
+    assert (
+        result.returncode != 0
+    ), "CLI should exit with non-zero code when a required argument is missing"
+
+    # Diagnostic message identifies the missing argument in stderr
+    # argparse reports: "the following arguments are required: output_path"
+    assert "usage:" in result.stderr.lower(), "stderr should contain usage message"
+    assert (
+        "output_path" in result.stderr.lower()
+    ), "stderr should identify the missing argument"
+
+
+def test_processing_be_005_2_s002_pipeline_failure_propagates_non_zero_exit_code(
+    tmp_path,
+):
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # CLI invoked with valid argument syntax (both arguments present)
+    # but input file does not exist
+    missing_input = tmp_path / "nonexistent_input.txt"
+    output_file = tmp_path / "output.txt"
+
+    # WHEN
+    # Run CLI via subprocess with valid argument syntax but non-existent input file
+    result = subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-m",
+            "src.cli",
+            str(missing_input),
+            str(output_file),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-BE-005.2-S002: Pipeline failure exits with non-zero code
+    # The Processor's FileNotFoundError should propagate through the CLI
+    # Non-zero exit code confirms error propagation from Processor to shell
+    assert (
+        result.returncode != 0
+    ), "CLI should exit with non-zero code when input file does not exist"
+
+
+def test_processing_infra_005_2_s004_docker_volume_mounts_execute_cli_end_to_end(
+    tmp_path,
+):
+    import shutil
+    import subprocess  # nosec B404
+
+    # Skip this test when Docker CLI is not available (inside Docker container)
+    if shutil.which("docker") is None:
+        import pytest
+
+        pytest.skip("Docker CLI not available")
+
+    # GIVEN
+    # A fresh repository clone scenario with portable host directories
+    # No host Python packages required; Docker image provides Python 3.12
+    input_dir = tmp_path / "data"
+    input_dir.mkdir()
+    output_dir = tmp_path / "results"
+    output_dir.mkdir()
+
+    # Create portable input file at known relative path
+    # Simulates: repository/data/input.txt mounted to /app/data/input.txt
+    input_file_host = input_dir / "input.txt"
+    input_file_host.write_text(
+        # Entry 1: 000000000 -> VALID (checksum passes)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        # Entry 2: 000000001 -> ERR (checksum fails, sum=1)
+        " _  _  _  _  _  _  _  _    \n"
+        "| || || || || || || || |  |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+        # Entry 3: 00000000? -> ILL (last digit unrecognised)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+    )
+
+    # Container paths (fixed paths inside Docker container, matching WORKDIR /app)
+    # Volume mount maps: host_dir:/app/data and host_dir:/app/results
+    input_file_container = "/app/data/input.txt"
+    output_file_container = "/app/results/output.txt"
+
+    # WHEN
+    # Execute CLI inside Docker with volume mounts
+    # -v mounts host directories to fixed container paths
+    result = subprocess.run(  # nosec B603, B607
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{input_dir}:/app/data",
+            "-v",
+            f"{output_dir}:/app/results",
+            "kata-tests",
+            "python",
+            "-m",
+            "src.cli",
+            input_file_container,
+            output_file_container,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN
+    # PROCESSING-INFRA-005.2-S004: Docker CLI execution with volume mounts
+    # CLI executes inside Docker, produces expected output with correct annotations
+    # Exits with code 0, output persists on host
+    assert result.returncode == 0, (
+        f"CLI should exit with code 0, got {result.returncode}. "
+        f"stderr: {result.stderr}. stdout: {result.stdout}"
+    )
+
+    # Output file remains accessible on host at the mounted output path
+    # No machine-specific configuration required; portable volume mounts work
+    output_file_host = output_dir / "output.txt"
+    assert (
+        output_file_host.exists()
+    ), "Output file should exist on host at mounted path after container exit"
+
+    # Verify generated output file contains correct annotations
+    output_lines = output_file_host.read_text().splitlines()
+
+    # Entry 1: 000000000 -> VALID (no annotation)
+    assert output_lines[0] == "000000000", "Entry 1 should be VALID"
+
+    # Entry 2: 000000001 -> ERR (checksum=1, not 0)
+    assert output_lines[1] == "000000001 ERR", "Entry 2 should be ERR"
+
+    # Entry 3: 00000000? -> ILL (placeholder present, checksum skipped)
+    assert output_lines[2] == "00000000? ILL", "Entry 3 should be ILL"
