@@ -56,3 +56,19 @@ def test_validation_be_001_2_s001_placeholder_string_returns_ill():
 
     # THEN
     assert result == "ILL"
+
+
+def test_validation_be_001_1_s003_correct_positional_weights():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "100000002"
+    # d1=1 (weight 9), d9=2 (weight 1)
+    # Correct: 1*9 + 2*1 = 11; 11 mod 11 = 0 -> VALID
+    # Reversed would be: 1*1 + 2*9 = 19; 19 mod 11 = 8 -> ERR
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "VALID"
