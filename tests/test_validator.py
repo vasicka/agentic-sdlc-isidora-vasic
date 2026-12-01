@@ -33,11 +33,26 @@ def test_validation_be_001_1_s002_checksum_failing_account_returns_err():
     # GIVEN
     account_string = "123456780"
     # Known non-zero checksum (2):
-    # (9*1 + 8*2 + 7*3 + 6*4 + 5*5 + 4*6 + 3*7 + 2*8 + 1*0) = 167
-    # 167 mod 11 = 2 (non-zero)
+    # (0*1 + 8*2 + 7*3 + 6*4 + 5*5 + 4*6 + 3*7 + 2*8 + 1*9) = 156
+    # 156 mod 11 = 2 (non-zero)
 
     # WHEN
     result = validate_account(account_string)
 
     # THEN
     assert result == "ERR"
+
+
+def test_validation_be_001_2_s001_placeholder_string_returns_ill():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "12345678?"
+    # One placeholder at last position (d1=?, d2=8, d3=7, d4=6, d5=5)
+    # d6=4, d7=3, d8=2, d9=1
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "ILL"

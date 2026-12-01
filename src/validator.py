@@ -6,6 +6,10 @@ def validate_account(account_string: str) -> str:
         - ERR: checksum fails
         - ILL: placeholder character present
     """
+    # Check for placeholder first (per architecture: ILL before checksum)
+    if "?" in account_string:
+        return "ILL"
+
     # Calculate mod-11 checksum
     weighted_sum = sum(
         int(account_string[8 - i])
