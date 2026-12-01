@@ -684,3 +684,65 @@ def test_processing_infra_005_2_s004_docker_volume_mounts_execute_cli_end_to_end
 
     # Entry 3: 00000000? -> ILL (placeholder present, checksum skipped)
     assert output_lines[2] == "00000000? ILL", "Entry 3 should be ILL"
+
+
+def test_processing_infra_003_2_s003_no_result_data_persists_between_cli_invocations(
+    tmp_path,
+):
+    import subprocess  # nosec B404
+    import sys
+
+    # GIVEN
+    # Two different valid input files with verified OCR glyph patterns
+    # from existing tests
+    # First input: account 000000000 (VALID)
+    # Based on test_parsing_be_001_1_s002_given_complete_entry_with_nine_zeros
+    input_file_1 = tmp_path / "input1.txt"
+    input_file_1.write_text(
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+    )
+    output_file_1 = tmp_path / "output1.txt"
+
+    # Second input: account 123456789 (VALID)
+    # Based on test_parsing_be_001_1_s002_given_complete_entry_with_123456789
+    input_file_2 = tmp_path / "input2.txt"
+    input_file_2.write_text(
+        "    _  _     _  _  _  _  _ \n"
+        "  | _| _||_||_ |_   ||_||_|\n"
+        "  ||_  _|  | _||_|  ||_| _|\n"
+        "\n"
+    )
+    output_file_2 = tmp_path / "output2.txt"
+
+    # WHEN
+    # First invocation with first input file
+    result1 = subprocess.run(  # nosec B603, B607
+        [sys.executable, "-m", "src.cli", str(input_file_1), str(output_file_1)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN first output
+    assert result1.returncode == 0, "First invocation should succeed"
+    assert output_file_1.exists(), "First output file should be created"
+    assert output_file_1.read_text().splitlines() == ["000000000"]
+
+    # WHEN
+    # Second invocation with second input file
+    result2 = subprocess.run(  # nosec B603, B607
+        [sys.executable, "-m", "src.cli", str(input_file_2), str(output_file_2)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # THEN second output
+    assert result2.returncode == 0, "Second invocation should succeed"
+    assert output_file_2.exists(), "Second output file should be created"
+    assert output_file_2.read_text().splitlines() == ["123456789"]
+
+    assert output_file_1.read_text().splitlines() == ["000000000"]
