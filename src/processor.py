@@ -15,8 +15,9 @@ def split_into_entries(lines: list[str]) -> list[tuple[str, str, str, str]]:
     Raises ValueError if line count is not a multiple of four or if
     every fourth line (the blank separator) is not empty.
     """
-    if len(lines) % 4 != 0:
-        raise ValueError("Line count must be a multiple of four")
+    line_count = len(lines)
+    if line_count % 4 != 0:
+        raise ValueError(f"Line count ({line_count}) must be a multiple of four")
 
     # Validate that every fourth line is blank (lines 4, 8, 12, ...)
     for i in range(3, len(lines), 4):

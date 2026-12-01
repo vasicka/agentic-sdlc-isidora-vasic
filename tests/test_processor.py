@@ -97,8 +97,11 @@ def test_processing_be_001_2_s003_reject_file_with_non_multiple_of_four_lines():
     with pytest.raises(ValueError) as exc_info:
         split_into_entries(lines)
 
-    # THEN diagnostic message identifies the format error
-    assert "multiple of four" in str(exc_info.value)
+    # THEN diagnostic message includes actual line count and expected constraint
+    # PROCESSING-BE-004.2-S001: Report line count error with total and expected count
+    # PROCESSING-BE-001.2-S003: Reject a file whose line count is not a multiple of four
+    assert "3" in str(exc_info.value)  # actual count (N)
+    assert "multiple of four" in str(exc_info.value)  # required constraint
 
 
 def test_processing_infra_004_1_s002_missing_blank_separator_detects_format_error():
