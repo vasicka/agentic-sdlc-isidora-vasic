@@ -180,3 +180,18 @@ def test_validation_story_002_s004_err_regardless_of_digit_position(account):
 
     # THEN
     assert result == "ERR"
+
+
+def test_validation_infra_003_1_s002_all_placeholders_returns_ill():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "?????????"
+    # All nine positions contain placeholder characters
+    # Reused for VALIDATION-BE-003.2-S002
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "ILL"
