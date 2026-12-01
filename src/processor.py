@@ -12,10 +12,19 @@ def split_into_entries(lines: list[str]) -> list[tuple[str, str, str, str]]:
     """Group lines into four-line account entries.
 
     Returns a list of tuples, each containing exactly four lines.
-    Raises ValueError if line count is not a multiple of four.
+    Raises ValueError if line count is not a multiple of four or if
+    every fourth line (the blank separator) is not empty.
     """
     if len(lines) % 4 != 0:
         raise ValueError("Line count must be a multiple of four")
+
+    # Validate that every fourth line is blank (lines 4, 8, 12, ...)
+    for i in range(3, len(lines), 4):
+        line_num = i + 1  # 1-indexed line number for diagnostic
+        if lines[i] != "":
+            raise ValueError(
+                f"Line {line_num} must be blank (empty separator between entries)"
+            )
 
     entries = []
     for i in range(0, len(lines), 4):

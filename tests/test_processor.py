@@ -101,6 +101,37 @@ def test_processing_be_001_2_s003_reject_file_with_non_multiple_of_four_lines():
     assert "multiple of four" in str(exc_info.value)
 
 
+def test_processing_infra_004_1_s002_missing_blank_separator_detects_format_error():
+    import pytest
+
+    from src.processor import split_into_entries
+
+    # GIVEN
+    # A list of lines where a fourth line (blank separator) contains text
+    # instead of being empty. This simulates two consecutive glyph rows
+    # without a blank separator.
+    lines = [
+        " _  _  _  _  _  _  _  _  _ ",  # line 1 - glyph row 1
+        "| || || || || || || || || |",  # line 2 - glyph row 2
+        "|_||_||_||_||_||_||_||_||_|",  # line 3 - glyph row 3
+        "some text instead of blank",  # line 4 - SHOULD be blank but contains text
+        "    _  _     _  _  _  _  _ ",  # line 5 - glyph row 1 of next entry
+        "  | _| _||_||_ |_   ||_||_|",  # line 6 - glyph row 2 of next entry
+        "  ||_  _|  | _||_|  ||_| _|",  # line 7 - glyph row 3 of next entry
+        "",  # line 8 - blank separator (but it's in wrong position)
+    ]
+
+    # WHEN / THEN
+    with pytest.raises(ValueError) as exc_info:
+        split_into_entries(lines)
+
+    # THEN diagnostic message identifies the missing blank line and its location
+    assert "blank" in str(exc_info.value).lower()
+    assert "line" in str(exc_info.value).lower()
+    # Line 4 (index 3) should be blank but contains text
+    assert "4" in str(exc_info.value)
+
+
 def test_processing_infra_002_1_s002_end_to_end_pipeline_with_annotation(tmp_path):
     from src.processor import process_entries
 
