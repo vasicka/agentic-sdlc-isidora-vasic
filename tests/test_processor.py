@@ -22,3 +22,19 @@ def test_processing_be_001_1_s001_read_input_file_returns_lines(tmp_path):
         "|_||_||_||_||_||_||_||_||_|",
         "",
     ]
+
+
+def test_processing_be_001_1_s002_handle_missing_input_file_with_diagnostic(tmp_path):
+    import pytest
+
+    from src.processor import read_input_file
+
+    # GIVEN
+    missing_file = tmp_path / "nonexistent.txt"
+
+    # WHEN / THEN
+    with pytest.raises(FileNotFoundError) as exc_info:
+        read_input_file(str(missing_file))
+
+    # THEN diagnostic message identifies the missing file
+    assert str(missing_file) in str(exc_info.value)
