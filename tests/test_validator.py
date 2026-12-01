@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_validation_infra_001_1_s003_given_account_string_when_validated_then_valid():
     from src.validator import validate_account
 
@@ -35,6 +38,8 @@ def test_validation_be_001_1_s002_checksum_failing_account_returns_err():
     # Known non-zero checksum (2):
     # (0*1 + 8*2 + 7*3 + 6*4 + 5*5 + 4*6 + 3*7 + 2*8 + 1*9) = 156
     # 156 mod 11 = 2 (non-zero)
+    # Reused for VALIDATION-BE-002.1-S001, VALIDATION-INFRA-002.2-S002,
+    # VALIDATION-STORY-002-S001
 
     # WHEN
     result = validate_account(account_string)
@@ -48,8 +53,8 @@ def test_validation_be_001_2_s001_placeholder_string_returns_ill():
 
     # GIVEN
     account_string = "12345678?"
-    # One placeholder at last position (d1=?, d2=8, d3=7, d4=6, d5=5)
-    # d6=4, d7=3, d8=2, d9=1
+    # One placeholder at the last position (d9).
+    # Reused for VALIDATION-BE-002.1-S003
 
     # WHEN
     result = validate_account(account_string)
@@ -127,6 +132,8 @@ def test_validation_infra_001_3_s001_s002_validator_no_file_io(monkeypatch):
         assert result_valid == "VALID"
         assert result_err == "ERR"
         assert result_ill == "ILL"
+        # Reused for VALIDATION-INFRA-002.2-S001,
+        # VALIDATION-INFRA-002.2-S002
 
 
 def test_validation_infra_002_1_s002_valid_boundary_verification():
@@ -144,3 +151,32 @@ def test_validation_infra_002_1_s002_valid_boundary_verification():
     # THEN
     assert result_err == "ERR"
     assert result_valid == "VALID"
+
+
+@pytest.mark.parametrize(
+    "account",
+    [
+        "023456789",
+        "113456789",
+        "122456789",
+        "123356789",
+        "123446789",
+        "123455789",
+        "123456689",
+        "123456779",
+        "123456788",
+    ],
+)
+def test_validation_story_002_s004_err_regardless_of_digit_position(account):
+    from src.validator import validate_account
+
+    # GIVEN
+    # A valid account with one digit reduced by 1.
+    # Original checksum sum: 165.
+    # Reducing any digit by 1 subtracts its positional weight,
+    # producing a non-zero remainder modulo 11.
+    # WHEN
+    result = validate_account(account)
+
+    # THEN
+    assert result == "ERR"
