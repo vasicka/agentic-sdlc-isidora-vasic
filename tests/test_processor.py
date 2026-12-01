@@ -292,3 +292,84 @@ def test_processing_story_002_s005_parser_validator_called_once_per_entry(
     assert output_lines[1] == "000000001 ERR"
     assert output_lines[2] == "00000000? ILL"
     assert len(output_lines) == 3
+
+
+def test_processing_infra_004_3_s001_fail_fast_before_parser_validator(
+    tmp_path, monkeypatch
+):
+    import pytest
+
+    from src.processor import process_entries
+
+    # GIVEN
+    # A temporary malformed input file (line count 11, not a multiple of 4)
+    # with valid OCR entries before the malformed section
+    # ENTRY 1: 000000000 (valid, would pass if format was correct)
+    # ENTRY 2: 000000000 (valid, would pass if format was correct)
+    # ENTRY 3: 000000000 (valid, would pass if format was correct)
+    # MALFORMED: missing blank separator after entry 3 (line count is 11, not 12)
+    input_file = tmp_path / "input.txt"
+    input_file.write_text(
+        # Entry 1: 000000000 -> VALID (checksum passes)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        # Entry 2: 000000000 -> VALID (checksum passes)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        # Entry 3: 000000000 -> VALID (checksum passes)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        # Malformed: missing blank separator (line count is 11, not 12)
+    )
+    output_file = tmp_path / "output.txt"
+
+    # Track if Parser/Validator were called
+    parse_called = False
+    validate_called = False
+
+    import src.parser
+    import src.validator
+
+    original_parse_entry = src.parser.parse_entry
+    original_validate_account = src.validator.validate_account
+
+    # Monkeypatch at module level (where process_entries imports them)
+    def spy_parse_entry(entry):
+        nonlocal parse_called
+        parse_called = True
+        return original_parse_entry(entry)
+
+    def spy_validate_account(account_string):
+        nonlocal validate_called
+        validate_called = True
+        return original_validate_account(account_string)
+
+    monkeypatch.setattr(src.parser, "parse_entry", spy_parse_entry)
+    monkeypatch.setattr(src.validator, "validate_account", spy_validate_account)
+
+    # WHEN / THEN
+    with pytest.raises(ValueError) as exc_info:
+        process_entries(str(input_file), str(output_file))
+
+    # THEN
+    # PROCESSING-STORY-004-S004: Fail-fast before processing any entries
+    # PROCESSING-INFRA-004.3-S001: Format validation before Parser is called
+    assert "multiple of four" in str(exc_info.value)
+
+    # Parser was never called (format validation failed before entry splitting)
+    assert not parse_called, "Parser should not be called when format validation fails"
+
+    # Validator was never called (Parser wasn't called, no account strings to validate)
+    assert (
+        not validate_called
+    ), "Validator should not be called when format validation fails"
+
+    # No output file was created (fail-fast prevents output generation)
+    assert (
+        not output_file.exists()
+    ), "Output file should not be created when format validation fails"
