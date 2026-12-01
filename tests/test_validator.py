@@ -87,3 +87,24 @@ def test_validation_be_001_2_s002_multiple_placeholders_returns_ill():
 
     # THEN
     assert result == "ILL"
+
+
+def test_validation_be_001_2_s003_no_ill_for_all_digit_strings():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string_1 = "123456789"
+    # All positions contain decimal digits (0-9), no placeholder present
+    # Known valid: 165 mod 11 = 0
+
+    account_string_2 = "123456780"
+    # All positions contain decimal digits (0-9), no placeholder present
+    # Known non-zero checksum: 156 mod 11 = 2
+
+    # WHEN
+    result_1 = validate_account(account_string_1)
+    result_2 = validate_account(account_string_2)
+
+    # THEN
+    assert result_1 == "VALID"
+    assert result_2 == "ERR"
