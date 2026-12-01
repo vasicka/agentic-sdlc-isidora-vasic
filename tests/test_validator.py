@@ -195,3 +195,18 @@ def test_validation_infra_003_1_s002_all_placeholders_returns_ill():
 
     # THEN
     assert result == "ILL"
+
+
+def test_validation_be_003_1_s001_placeholder_first_position_returns_ill():
+    from src.validator import validate_account
+
+    # GIVEN
+    account_string = "?23456789"
+    # Placeholder in the first position (d1).
+    # Reused for VALIDATION-BE-003.1-S001
+
+    # WHEN
+    result = validate_account(account_string)
+
+    # THEN
+    assert result == "ILL"
