@@ -108,3 +108,22 @@ def test_validation_be_001_2_s003_no_ill_for_all_digit_strings():
     # THEN
     assert result_1 == "VALID"
     assert result_2 == "ERR"
+
+
+def test_validation_infra_001_3_s001_s002_validator_no_file_io(monkeypatch):
+    from src.validator import validate_account
+
+    # GIVEN
+    with monkeypatch.context() as m:
+        m.setattr("builtins.open", None)
+        m.setattr("io.open", None)
+
+        # WHEN
+        result_valid = validate_account("123456789")
+        result_err = validate_account("123456780")
+        result_ill = validate_account("12345678?")
+
+        # THEN
+        assert result_valid == "VALID"
+        assert result_err == "ERR"
+        assert result_ill == "ILL"
