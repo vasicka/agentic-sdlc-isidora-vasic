@@ -78,3 +78,24 @@ def test_processing_be_001_2_s001_split_lines_into_four_line_entries(tmp_path):
     assert entries[1][2] == "  ||_  _|  | _||_|  ||_| _|"
     assert entries[1][3] == ""
     # Note: Tuple representation is compatible with Parser.parse_entry interface
+
+
+def test_processing_be_001_2_s003_reject_file_with_non_multiple_of_four_lines():
+    import pytest
+
+    from src.processor import split_into_entries
+
+    # GIVEN
+    # A list of lines whose count is not a multiple of 4
+    lines = [
+        "line1",
+        "line2",
+        "line3",
+    ]
+
+    # WHEN / THEN
+    with pytest.raises(ValueError) as exc_info:
+        split_into_entries(lines)
+
+    # THEN diagnostic message identifies the format error
+    assert "multiple of four" in str(exc_info.value)
