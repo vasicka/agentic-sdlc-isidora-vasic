@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'Dockerfile'
       - 'requirements.txt'
+      - 'pyproject.toml'
       - '.github/workflows/ci.yml'
 
   pull_request:
@@ -17,6 +18,7 @@ on:
       - 'tests/**'
       - 'Dockerfile'
       - 'requirements.txt'
+      - 'pyproject.toml'
       - '.github/workflows/ci.yml'
 
 permissions:
@@ -34,3 +36,63 @@ jobs:
 
       - name: Run tests
         run: docker run --rm kata-tests
+
+      - name: Prepare volume mount directories
+        run: |
+          mkdir -p "${{ runner.temp }}/data"
+          mkdir -p "${{ runner.temp }}/results"
+
+      - name: Generate OCR input file
+        run: |
+          docker run --rm -i \
+            -v "${{ runner.temp }}/data:/app/data" \
+            kata-tests python - <<'PYTHON_EOF'
+          zero = (' _ ', '| |', '|_|')
+          one = ('   ', '  |', '  |')
+          unknown = (' _ ', '| |', '  |')
+
+          entries = [
+              [zero] * 9,
+              [zero] * 8 + [one],
+              [zero] * 8 + [unknown],
+          ]
+
+          output_lines = []
+          for entry in entries:
+              rows = ['', '', '']
+              for digit in entry:
+                  rows[0] += digit[0]
+                  rows[1] += digit[1]
+                  rows[2] += digit[2]
+              output_lines.extend(rows)
+              output_lines.append('')
+
+          with open('/app/data/input.txt', 'w') as f:
+              for line in output_lines:
+                  f.write(line + '\n')
+          PYTHON_EOF
+
+      - name: Run CLI with volume mounts
+        run: |
+          docker run --rm \
+            -v "${{ runner.temp }}/data:/app/data" \
+            -v "${{ runner.temp }}/results:/app/results" \
+            kata-tests \
+            python -m src.cli \
+              /app/data/input.txt \
+              /app/results/output.txt
+
+      - name: Verify output file exists
+        run: |
+          test -f "${{ runner.temp }}/results/output.txt"
+
+      - name: Verify output content matches expected
+        run: |
+          printf '%s\n' \
+            "000000000" \
+            "000000001 ERR" \
+            "00000000? ILL" \
+            > "${{ runner.temp }}/expected.txt"
+
+          diff -u "${{ runner.temp }}/expected.txt" \
+            "${{ runner.temp }}/results/output.txt"
