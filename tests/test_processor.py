@@ -147,3 +147,114 @@ def test_processing_infra_002_1_s002_end_to_end_pipeline_with_annotation(tmp_pat
 
     # Verify entry order preserved (no dropped or duplicated entries)
     assert len(output_lines) == 3
+
+
+def test_processing_story_002_s005_parser_validator_called_once_per_entry(
+    tmp_path, monkeypatch
+):
+    from src.processor import process_entries
+
+    # GIVEN
+    # A temporary input file with 3 entries matching the existing end-to-end test
+    # Entry 1: 000000000 -> VALID
+    # Entry 2: 000000001 -> ERR
+    # Entry 3: 00000000? -> ILL
+    input_file = tmp_path / "input.txt"
+    input_file.write_text(
+        # Entry 1: 000000000 -> VALID
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_||_|\n"
+        "\n"
+        # Entry 2: 000000001 -> ERR (checksum fails)
+        " _  _  _  _  _  _  _  _    \n"
+        "| || || || || || || || |  |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+        # Entry 3: 00000000? -> ILL (last digit unrecognised)
+        " _  _  _  _  _  _  _  _  _ \n"
+        "| || || || || || || || || |\n"
+        "|_||_||_||_||_||_||_||_|  |\n"
+        "\n"
+    )
+    output_file = tmp_path / "output.txt"
+
+    # Track calls to Parser and Validator
+    call_log = []  # Alternating (parse, validate) sequence
+    parse_calls = []
+    validate_calls = []
+
+    # Save original functions
+    import src.parser
+    import src.validator
+
+    original_parse_entry = src.parser.parse_entry
+    original_validate_account = src.validator.validate_account
+
+    # Monkeypatch at module level (where process_entries imports them)
+    def spy_parse_entry(entry):
+        parse_calls.append(entry)
+        call_log.append(("parse", entry))
+        return original_parse_entry(entry)
+
+    def spy_validate_account(account_string):
+        validate_calls.append(account_string)
+        call_log.append(("validate", account_string))
+        return original_validate_account(account_string)
+
+    monkeypatch.setattr(src.parser, "parse_entry", spy_parse_entry)
+    monkeypatch.setattr(src.validator, "validate_account", spy_validate_account)
+
+    # WHEN
+    process_entries(str(input_file), str(output_file))
+
+    # THEN
+    # Parser called exactly 3 times
+    assert len(parse_calls) == 3
+
+    # Validator called exactly 3 times
+    assert len(validate_calls) == 3
+
+    # Alternating order: parse, validate, parse, validate, parse, validate
+    assert call_log == [
+        ("parse", parse_calls[0]),
+        ("validate", validate_calls[0]),
+        ("parse", parse_calls[1]),
+        ("validate", validate_calls[1]),
+        ("parse", parse_calls[2]),
+        ("validate", validate_calls[2]),
+    ]
+
+    # Entry order preserved: Parser receives four-line entry tuples
+    # Entry 1
+    assert len(parse_calls[0]) == 4
+    assert parse_calls[0][0] == " _  _  _  _  _  _  _  _  _ "
+    assert parse_calls[0][1] == "| || || || || || || || || |"
+    assert parse_calls[0][2] == "|_||_||_||_||_||_||_||_||_|"
+    assert parse_calls[0][3] == ""
+
+    # Entry 2
+    assert len(parse_calls[1]) == 4
+    assert parse_calls[1][0] == " _  _  _  _  _  _  _  _    "
+    assert parse_calls[1][1] == "| || || || || || || || |  |"
+    assert parse_calls[1][2] == "|_||_||_||_||_||_||_||_|  |"
+    assert parse_calls[1][3] == ""
+
+    # Entry 3
+    assert len(parse_calls[2]) == 4
+    assert parse_calls[2][0] == " _  _  _  _  _  _  _  _  _ "
+    assert parse_calls[2][1] == "| || || || || || || || || |"
+    assert parse_calls[2][2] == "|_||_||_||_||_||_||_||_|  |"
+    assert parse_calls[2][3] == ""
+
+    # Validator receives exact nine-character account strings
+    assert validate_calls[0] == "000000000"
+    assert validate_calls[1] == "000000001"
+    assert validate_calls[2] == "00000000?"
+
+    # Output written in correct order
+    output_lines = output_file.read_text().splitlines()
+    assert output_lines[0] == "000000000"
+    assert output_lines[1] == "000000001 ERR"
+    assert output_lines[2] == "00000000? ILL"
+    assert len(output_lines) == 3
