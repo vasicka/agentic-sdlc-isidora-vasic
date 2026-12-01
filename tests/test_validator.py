@@ -127,3 +127,20 @@ def test_validation_infra_001_3_s001_s002_validator_no_file_io(monkeypatch):
         assert result_valid == "VALID"
         assert result_err == "ERR"
         assert result_ill == "ILL"
+
+
+def test_validation_infra_002_1_s002_valid_boundary_verification():
+    from src.validator import validate_account
+
+    # GIVEN
+    # Known checksum-failing string: 123456780
+    # (0*1 + 8*2 + 7*3 + 6*4 + 5*5 + 4*6 + 3*7 + 2*8 + 1*9) = 156
+    # 156 mod 11 = 2 (non-zero) -> ERR
+    # Corrected check digit: 123456789 gives checksum 165 mod 11 = 0 -> VALID
+    # WHEN
+    result_err = validate_account("123456780")
+    result_valid = validate_account("123456789")
+
+    # THEN
+    assert result_err == "ERR"
+    assert result_valid == "VALID"
