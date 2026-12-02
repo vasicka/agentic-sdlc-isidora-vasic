@@ -238,6 +238,10 @@ where applicable.
 
 ## Documentation
 
+The project documentation is available on GitHub Pages:
+
+[BankOCR Documentation](https://vasicka.github.io/agentic-sdlc-isidora-vasic/)
+
 Project documentation is generated using Sphinx, MyST Parser,
 and the Sphinx Wagtail theme.
 
