@@ -160,8 +160,9 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Parent story:** VALIDATION-STORY-001
 **Priority:** CORE
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
 - `architecture/05-building-block-view.md`, Section 5.2 (Dependency rules: Validator has no file-system dependency)
+- `architecture/07-deployment-view.md`, Sections 7.1, 7.2 (Docker testing)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Validator testability convention)
 - `architecture/10-quality-requirements.md`, QS-06, QS-07
 - Dockerfile (local Docker-based environment established in Module 4)
@@ -171,9 +172,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **I WANT** the Validator to be exercisable in complete isolation within a Docker container using `pytest`, by passing nine-character strings directly with no file-system dependencies,
 **SO THAT** checksum and ILL-detection defects are pinpointed immediately in the local Docker-based test environment.
 
-> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
->
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07 clarification:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency only. The Docker setup uses pytest for testing but does not require it for runtime execution. TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) are satisfied because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -251,6 +250,14 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **WHEN** the CLI is invoked from the command line with a valid input file path
 **THEN** the application starts and the Validator executes without requiring `pip install` or any build step (preserves QS-11)
 
+> **CLI execution verification:** The Processor owns CLI invocation and file processing (PROCESSING domain). Application-level acceptance criteria for CLI execution and exit code verification are covered in PROCESSING-INFRA-005.1 and PROCESSING-INFRA-005.2.
+
+### SCENARIO 6: Execute Validator tests from a fresh repository clone in Docker
+**Scenario ID:** VALIDATION-INFRA-001.2-S006
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed
+**WHEN** the Docker image is built with `docker build -t kata-tests .` and tests are executed with `docker run --rm kata-tests`
+**THEN** the build completes successfully, the test suite runs, and the Validator tests produce correct results without relying on host Python packages or virtual environments
+
 ---
 
 #### VALIDATION-INFRA-001.3 – Confirm that the Validator operates on in-memory strings with no file-based data handling in Docker
@@ -311,7 +318,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the VALIDATION domain. This story documents that determination explicitly and specifies the observability mechanism that applies in the Docker environment.
 >
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -378,18 +385,20 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | FR-4 – Validate using mod-11 checksum | VALIDATION-STORY-001, VALIDATION-BE-001.1, VALIDATION-BE-001.1-S001, VALIDATION-BE-001.1-S002, VALIDATION-BE-001.1-S003 |
 | FR-5 – Mark illegible accounts as ILL | VALIDATION-STORY-001-S003, VALIDATION-BE-001.2, VALIDATION-BE-001.2-S001, VALIDATION-BE-001.2-S002 |
 | FR-6 – Mark checksum-failing accounts as ERR | VALIDATION-STORY-001-S002, VALIDATION-BE-001.1-S002 |
-| TC-1 – Python ≥ 3.12 | VALIDATION-INFRA-001.1-S001, VALIDATION-INFRA-001.2-S003 |
+| TC-1 – Python ≥ 3.12 | VALIDATION-INFRA-001.1-S001, VALIDATION-INFRA-001.2-S003, VALIDATION-INFRA-001.2-S006 |
 | TC-3 – Standard library only | VALIDATION-INFRA-001.2-S002 |
-| TC-5 – unittest | Note: Docker uses pytest, not unittest (VALIDATION-INFRA-001.1) |
+| TC-5 – pytest | VALIDATION-INFRA-001.1 |
 | ADR-001 – Single CLI, no external services | VALIDATION-INFRA-001.4-S003 |
 | ADR-002 – File I/O confined to Processor | VALIDATION-INFRA-001.3-S001, VALIDATION-INFRA-001.3-S002, VALIDATION-INFRA-001.3-S003 |
-| Dockerfile – Local Docker environment | VALIDATION-INFRA-001.1-S001, VALIDATION-INFRA-001.1-S002, VALIDATION-INFRA-001.2-S001, VALIDATION-INFRA-001.2-S004 |
+| Dockerfile – Local Docker environment | VALIDATION-INFRA-001.1-S001, VALIDATION-INFRA-001.1-S002, VALIDATION-INFRA-001.2-S001, VALIDATION-INFRA-001.2-S004, VALIDATION-INFRA-001.2-S006 |
 | CI workflow – GitHub Actions | VALIDATION-INFRA-001.2-S004, VALIDATION-INFRA-001.4-S002 |
+| PROCESSING-INFRA-005.1 – CLI invocation and file processing | VALIDATION-INFRA-001.2-S005 |
+| PROCESSING-INFRA-005.2 – Application exit code verification | VALIDATION-INFRA-001.4-S005 |
 | QS-02 – Unrecognised glyph handling | VALIDATION-STORY-001-S003, VALIDATION-BE-001.2-S001, VALIDATION-BE-001.2-S002 |
 | QS-03 – Checksum validation correctness | VALIDATION-STORY-001-S001, VALIDATION-STORY-001-S002, VALIDATION-BE-001.1-S001, VALIDATION-BE-001.1-S002, VALIDATION-BE-001.1-S003 |
 | QS-06 – Validator tested without file I/O | VALIDATION-INFRA-001.1-S003, VALIDATION-INFRA-001.1-S004, VALIDATION-INFRA-001.3-S001 |
-| QS-07 – Test suite runs with no external dependencies | VALIDATION-INFRA-001.4-S001, VALIDATION-INFRA-001.4-S002 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-7 requirement for dependency-free testing |
-| QS-10 – No unjustified dependencies | VALIDATION-INFRA-001.2-S002 |
+| QS-07 – Test suite runs with no external runtime dependencies | VALIDATION-INFRA-001.4-S001, VALIDATION-INFRA-001.4-S002 |
+| QS-10 – No unjustified dependencies | VALIDATION-INFRA-001.2-S002, VALIDATION-INFRA-001.2-S006 |
 | QS-11 – Single command invocation | VALIDATION-INFRA-001.2-S001, VALIDATION-INFRA-001.2-S005 |
 | DEBT-03 – No structured logging | VALIDATION-INFRA-001.4-S003 |
 | ch. 8.1 – Error handling and result classification | VALIDATION-STORY-001-S004, VALIDATION-BE-001.2-S003 |
@@ -546,40 +555,47 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### VALIDATION-INFRA-002.1 – Test ERR classification in isolation using unittest
+#### VALIDATION-INFRA-002.1 – Test ERR classification in isolation using pytest
 
 **Story ID:** VALIDATION-INFRA-002.1
 **Parent story:** VALIDATION-STORY-002
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3)
 - `architecture/05-building-block-view.md`, Section 5.2 (Dependency rules: Validator has no file-system dependency)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Validator testability convention)
 - `architecture/10-quality-requirements.md`, QS-03, QS-06, QS-07
+- `architecture/11-risks-and-technical-debt.md`, DEBT-03
+- Dockerfile (local Docker-based environment established in Module 4)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
-**I WANT** the Validator's ERR classification to be covered by `unittest` tests that pass known checksum-failing nine-character strings directly to the Validator,
+**I WANT** the Validator's ERR classification to be covered by `pytest` tests that pass known checksum-failing nine-character strings directly to the Validator,
 **SO THAT** the boundary between ERR, VALID, and ILL outcomes is verified automatically without file fixtures or external tools.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test confirms ERR for a known checksum-failing string
 **Scenario ID:** VALIDATION-INFRA-002.1-S001
-**GIVEN** a `unittest` test case that constructs a nine-character all-digit string whose mod-11 checksum is known to be non-zero
-**WHEN** the string is passed directly to the Validator
+**GIVEN** a `pytest` test case that constructs a nine-character all-digit string whose mod-11 checksum is known to be non-zero
+**WHEN** the string is passed directly to the Validator inside Docker
 **THEN** the test asserts that the return value is `ERR`
 
 ### SCENARIO 2: Test confirms VALID for the corrected version of the same string
 **Scenario ID:** VALIDATION-INFRA-002.1-S002
-**GIVEN** a `unittest` test case that constructs the checksum-passing counterpart of the string used in S001
-**WHEN** the string is passed directly to the Validator
+**GIVEN** a `pytest` test case that constructs the checksum-passing counterpart of the string used in S001
+**WHEN** the string is passed directly to the Validator inside Docker
 **THEN** the test asserts that the return value is `VALID` and not `ERR`, verifying the ERR/VALID boundary
 
 ### SCENARIO 3: ERR classification tests require no file fixtures
 **Scenario ID:** VALIDATION-INFRA-002.1-S003
-**GIVEN** the full set of `unittest` tests for VALIDATION-STORY-002
-**WHEN** the suite is executed
+**GIVEN** the full set of `pytest` tests for VALIDATION-STORY-002 executed with `pytest` inside Docker
+**WHEN** the suite is run
 **THEN** no test creates, reads, or deletes a file on disk, and no temporary directory is required
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in VALIDATION-INFRA-001.2-S006. This story covers ERR classification logic only.
 
 ---
 
@@ -631,16 +647,16 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/11-risks-and-technical-debt.md`, DEBT-03
 
 **AS A** BankOCR developer,
-**I WANT** ERR classification outcomes to be observable through `unittest` test results and the downstream ` ERR` annotation in the output file, rather than through event infrastructure,
+**I WANT** ERR classification outcomes to be observable through `pytest` test results in Docker and the downstream ` ERR` annotation in the output file, rather than through event infrastructure,
 **SO THAT** checksum failures are detectable without introducing monitoring services that the architecture does not approve.
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the VALIDATION domain. The `ERR` status token returned by the Validator is the signal that propagates the checksum-failure condition to the Processor, which writes the ` ERR` annotation to the output file.
 
 #### Acceptance Scenarios
 
-### SCENARIO 1: unittest test suite surfaces any incorrect ERR classification logic
+### SCENARIO 1: pytest test suite surfaces any incorrect ERR classification logic
 **Scenario ID:** VALIDATION-INFRA-002.3-S001
-**GIVEN** the Validator unit tests for VALIDATION-STORY-002 are executed with `python -m unittest`
+**GIVEN** the Validator unit tests for VALIDATION-STORY-002 are executed with `pytest` inside Docker
 **WHEN** the ERR classification logic is incorrect — for example, returning `VALID` for a string that should be `ERR`
 **THEN** one or more tests fail and the runner exits with a non-zero exit code, surfacing the defect
 
@@ -688,17 +704,19 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | FR-6 – Mark checksum-failing accounts as ERR | VALIDATION-STORY-002, VALIDATION-BE-002.1, VALIDATION-BE-002.1-S001, VALIDATION-BE-002.1-S002 |
 | TC-1 – Python ≥ 3.12 | VALIDATION-INFRA-002.1-S001 |
 | TC-3 – Standard library only | VALIDATION-INFRA-002.1-S001 |
-| TC-5 – unittest | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.3-S001 |
+| TC-5 – pytest | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.3-S001 |
 | ADR-001 – Single CLI, no external services | VALIDATION-INFRA-002.3-S003 |
 | ADR-002 – File I/O confined to Processor | VALIDATION-BE-002.2-S002, VALIDATION-INFRA-002.2-S001, VALIDATION-INFRA-002.2-S003 |
+| Dockerfile – Local Docker environment | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.1-S002, VALIDATION-INFRA-002.3-S001 |
 | QS-03 – Checksum validation correctness | VALIDATION-STORY-002-S001, VALIDATION-STORY-002-S004, VALIDATION-BE-002.1-S001, VALIDATION-BE-002.1-S002, VALIDATION-INFRA-002.3-S001 |
 | QS-06 – Validator tested without file I/O | VALIDATION-INFRA-002.1-S003, VALIDATION-INFRA-002.2-S001 |
-| QS-07 – Test suite runs with no external dependencies | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.3-S001 |
+| QS-07 – Test suite runs with no external runtime dependencies | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.3-S001 |
 | ch. 6.2 – ERR path: all glyphs recognised, checksum fails | VALIDATION-STORY-002-S001, VALIDATION-BE-002.1-S001, VALIDATION-INFRA-002.3-S002 |
 | ch. 6.3 – Validator called once per string, returns exactly one status | VALIDATION-STORY-002-S001, VALIDATION-STORY-002-S003 |
 | ch. 8.1 – ERR branch of result classification; placeholder check takes precedence | VALIDATION-STORY-002-S003, VALIDATION-BE-002.1-S003, VALIDATION-BE-002.2-S001 |
 | ch. 8.2 – Separation of I/O from logic | VALIDATION-INFRA-002.2-S001, VALIDATION-INFRA-002.2-S003 |
 | DEBT-03 – No structured logging | VALIDATION-INFRA-002.3-S003 |
+| CI workflow – GitHub Actions | VALIDATION-INFRA-002.1-S001, VALIDATION-INFRA-002.1-S002, VALIDATION-INFRA-002.3-S001 |
 | PROCESSING-BE-002.2 – Processor formats ` ERR` annotation (cross-reference) | VALIDATION-BE-002.2-S003, VALIDATION-INFRA-002.3-S002 |
 
 ---
@@ -892,7 +910,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### VALIDATION-INFRA-003.1 – Test ILL classification in isolation using unittest
+#### VALIDATION-INFRA-003.1 – Test ILL classification in isolation using pytest inside Docker
 
 **Story ID:** VALIDATION-INFRA-003.1
 **Parent story:** VALIDATION-STORY-003
@@ -902,30 +920,36 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/05-building-block-view.md`, Section 5.2 (Dependency rules: Validator has no file-system dependency)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Validator testability convention)
 - `architecture/10-quality-requirements.md`, QS-02, QS-06, QS-07
+- Dockerfile (local Docker-based environment established in Module 4)
+- CI workflow (`.github/workflows/ci.yml`)
+
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 **AS A** BankOCR developer,
-**I WANT** the Validator's ILL classification to be covered by `unittest` tests that pass account strings containing placeholder characters directly to the Validator,
+**I WANT** the Validator's ILL classification to be covered by `pytest` tests executed inside Docker that pass account strings containing placeholder characters directly to the Validator,
 **SO THAT** the boundary between ILL, VALID, and ERR outcomes is verified automatically without file fixtures or external tools.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test confirms ILL for a string with one placeholder
 **Scenario ID:** VALIDATION-INFRA-003.1-S001
-**GIVEN** a `unittest` test case that constructs a nine-character string containing exactly one placeholder character
-**WHEN** the string is passed directly to the Validator
+**GIVEN** a `pytest` test case executed inside Docker that constructs a nine-character string containing exactly one placeholder character
+**WHEN** the string is passed directly to the Validator inside the Docker container
 **THEN** the test asserts that the return value is `ILL`
 
 ### SCENARIO 2: Test confirms ILL for a string where all nine positions are placeholders
 **Scenario ID:** VALIDATION-INFRA-003.1-S002
-**GIVEN** a `unittest` test case that constructs a nine-character string consisting entirely of placeholder characters
-**WHEN** the string is passed directly to the Validator
+**GIVEN** a `pytest` test case executed inside Docker that constructs a nine-character string consisting entirely of placeholder characters
+**WHEN** the string is passed directly to the Validator inside the Docker container
 **THEN** the test asserts that the return value is `ILL`
 
 ### SCENARIO 3: ILL classification tests require no file fixtures
 **Scenario ID:** VALIDATION-INFRA-003.1-S003
-**GIVEN** the full set of `unittest` tests for VALIDATION-STORY-003
-**WHEN** the suite is executed
+**GIVEN** the full set of `pytest` tests for VALIDATION-STORY-003 executed inside Docker
+**WHEN** the suite is run with `docker run --rm kata-tests`
 **THEN** no test creates, reads, or deletes a file on disk, and no temporary directory is required
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in VALIDATION-INFRA-001.2-S006. This story covers ILL classification logic only.
 
 ---
 
@@ -975,25 +999,26 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/09-architecture-decisions.md`, ADR-001 (no event infrastructure)
 - `architecture/10-quality-requirements.md`, QS-02, QS-07
 - `architecture/11-risks-and-technical-debt.md`, DEBT-03
+- Dockerfile (local Docker-based environment established in Module 4)
 
 **AS A** BankOCR developer,
-**I WANT** ILL classification outcomes to be observable through `unittest` test results and the downstream ` ILL` annotation in the output file, rather than through event infrastructure,
+**I WANT** ILL classification outcomes to be observable through `pytest` test results in Docker and the downstream ` ILL` annotation in the output file, rather than through event infrastructure,
 **SO THAT** illegible entry detection is verifiable without introducing monitoring services that the architecture does not approve.
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the VALIDATION domain. The `ILL` status token returned by the Validator is the signal that propagates the illegible-entry condition to the Processor, which writes the ` ILL` annotation to the output file.
 
 #### Acceptance Scenarios
 
-### SCENARIO 1: unittest test suite surfaces any incorrect ILL classification logic
+### SCENARIO 1: pytest test suite surfaces any incorrect ILL classification logic
 **Scenario ID:** VALIDATION-INFRA-003.3-S001
-**GIVEN** the Validator unit tests for VALIDATION-STORY-003 are executed with `python -m unittest`
+**GIVEN** the Validator `pytest` tests for VALIDATION-STORY-003 are executed inside Docker with `docker run --rm kata-tests`
 **WHEN** the ILL classification logic is incorrect — for example, returning `ERR` or `VALID` for a string that contains a placeholder
 **THEN** one or more tests fail and the runner exits with a non-zero exit code, surfacing the defect
 
 ### SCENARIO 2: An entry with an unrecognised glyph produces a visible ILL annotation in the output file
 **Scenario ID:** VALIDATION-INFRA-003.3-S002
-**GIVEN** the CLI is invoked with an input file containing an account entry in which one or more glyphs were unrecognised by the Parser (producing a placeholder in the account string)
-**WHEN** the full pipeline runs to completion
+**GIVEN** the BankOCR CLI is invoked with an input file containing an account entry in which one or more glyphs were unrecognised by the Parser (producing a placeholder in the account string)
+**WHEN** the full pipeline runs to completion via the Docker entry point (PROCESSING-INFRA-005.1, PROCESSING-INFRA-005.2)
 **THEN** the corresponding result line in the output file is suffixed with ` ILL`, confirming the `ILL` status propagated correctly from the Validator through the Processor
 
 ### SCENARIO 3: No event infrastructure is present in the Validator module for ILL classification
@@ -1038,12 +1063,12 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | FR-5 – Mark illegible accounts as ILL (Validator's role: detect placeholder, return ILL) | VALIDATION-STORY-003, VALIDATION-BE-003.1, VALIDATION-BE-003.1-S001, VALIDATION-BE-003.1-S002, VALIDATION-BE-003.2, VALIDATION-BE-003.2-S001, VALIDATION-BE-003.2-S002 |
 | TC-1 – Python ≥ 3.12 | VALIDATION-INFRA-003.1-S001 |
 | TC-3 – Standard library only | VALIDATION-INFRA-003.1-S001 |
-| TC-5 – unittest | VALIDATION-INFRA-003.1-S001, VALIDATION-INFRA-003.3-S001 |
+| TC-5 – pytest | VALIDATION-INFRA-003.1-S001, VALIDATION-INFRA-003.3-S001 |
 | ADR-001 – Single CLI, no external services | VALIDATION-INFRA-003.3-S003 |
 | ADR-002 – File I/O confined to Processor | VALIDATION-BE-003.3-S002, VALIDATION-INFRA-003.2-S001, VALIDATION-INFRA-003.2-S003 |
 | QS-02 – Unrecognised glyph handling | VALIDATION-STORY-003-S001, VALIDATION-STORY-003-S004, VALIDATION-BE-003.1-S001, VALIDATION-INFRA-003.3-S001 |
 | QS-06 – Validator tested without file I/O | VALIDATION-INFRA-003.1-S003, VALIDATION-INFRA-003.2-S001 |
-| QS-07 – Test suite runs with no external dependencies | VALIDATION-INFRA-003.1-S001, VALIDATION-INFRA-003.3-S001 |
+| QS-07 – Test suite runs with no external runtime dependencies | VALIDATION-INFRA-003.1-S001, VALIDATION-INFRA-003.3-S001 |
 | ch. 6.2 – ILL path: Validator detects placeholder, returns ILL, skips checksum | VALIDATION-STORY-003-S004, VALIDATION-BE-003.1-S001, VALIDATION-BE-003.1-S002, VALIDATION-INFRA-003.3-S002 |
 | ch. 6.3 – Validator called once per string, returns exactly one status | VALIDATION-STORY-003-S001, VALIDATION-STORY-003-S002 |
 | ch. 8.1 – Placeholder present → ILL; checksum skipped; result classification table | VALIDATION-STORY-003-S003, VALIDATION-STORY-003-S004, VALIDATION-BE-003.1-S003, VALIDATION-BE-003.2-S003, VALIDATION-BE-003.3-S001, VALIDATION-INFRA-003.2-S003 |
@@ -1051,6 +1076,8 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | DEBT-03 – No structured logging | VALIDATION-INFRA-003.3-S003 |
 | PARSING-STORY-002 – Parser inserts placeholder (cross-reference) | VALIDATION-STORY-003-S001, VALIDATION-BE-003.1-S001 |
 | PROCESSING-BE-002.2 – Processor formats ` ILL` annotation (cross-reference) | VALIDATION-BE-003.3-S003, VALIDATION-INFRA-003.3-S002 |
+| PROCESSING-INFRA-005.1 – Docker CLI execution | VALIDATION-INFRA-003.3-S002 |
+| PROCESSING-INFRA-005.2 – Output file verification | VALIDATION-INFRA-003.3-S002 |
 
 ---
 

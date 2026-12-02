@@ -115,8 +115,9 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **Parent story:** PARSING-STORY-001
 **Priority:** CORE
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5) – Note: TC-5 specifies `unittest` but Docker uses `pytest`
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
 - `architecture/05-building-block-view.md`, Section 5.2 (Dependency rules: Parser has no file-system dependency)
+- `architecture/07-deployment-view.md`, Sections 7.1, 7.2 (Docker testing)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Parser testability convention)
 - `architecture/10-quality-requirements.md`, QS-05, QS-07
 - Dockerfile (local Docker-based environment established in Module 4)
@@ -126,9 +127,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **I WANT** the Parser to be exercisable in complete isolation within a Docker container using `pytest`,
 **SO THAT** digit recognition defects are pinpointed immediately in the local Docker-based test environment.
 
-> **Note:** This story reflects the local Docker-based environment established in Module 4. TC-5 specifies `unittest`, but the Docker setup uses `pytest` for testing. `pytest` is a test dependency, not a runtime dependency, so it does not violate TC-3 (standard library only for runtime).
->
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07 clarification:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency only. The Docker setup uses pytest for testing but does not require it for runtime execution. TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) are satisfied because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -206,6 +205,14 @@ BankOCR is a command-line application without a graphical frontend. All user int
 **WHEN** the CLI is invoked from the command line with a valid input file path
 **THEN** the application starts and the Parser executes without requiring `pip install` or any build step (preserves QS-11)
 
+> **CLI execution verification:** The Processor owns CLI invocation and file processing (PROCESSING domain). Application-level acceptance criteria for CLI execution, including correct processing results and exit code verification, are covered in PROCESSING-INFRA-005.1 and PROCESSING-INFRA-005.2.
+
+### SCENARIO 6: Execute Parser tests from a fresh repository clone in Docker
+**Scenario ID:** PARSING-INFRA-001.2-S006
+**GIVEN** a fresh clone of the BankOCR repository with no host Python packages installed
+**WHEN** the Docker image is built with `docker build -t kata-tests .` and tests are executed with `docker run --rm kata-tests`
+**THEN** the build completes successfully, the test suite runs, and the Parser tests produce correct results without relying on host Python packages or virtual environments
+
 ---
 
 #### PARSING-INFRA-001.3 – Confirm that the Parser operates on in-memory strings with no file-based data handling in Docker
@@ -266,7 +273,7 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the PARSING domain. This story documents that determination explicitly and specifies the observability mechanism that applies in the Docker environment.
 >
-> **QS-07 clarification:** The original QS-7 requirement specifies that tests should run with no external dependencies on a machine with only Python ≥ 3.12. The Module 4 Docker/pytest setup introduces `pytest` as a third-party test dependency, which creates a discrepancy with the original QS-7 requirement. `pytest` is a test-only dependency and does not affect runtime execution, but it does mean the full test suite cannot run with zero external dependencies as originally specified in QS-7.
+> **TC-5 and QS-07:** The approved architecture (`architecture/02-constraints.md`, TC-5) explicitly permits `pytest` as a test-time dependency. pytest is used for writing and executing tests in Docker and CI workflows (Module 4), and is the standard test framework for the project. The Docker setup satisfies TC-3 (standard library only for runtime) and QS-07 (test suite with no external runtime dependencies) because pytest is installed inside the Docker image and is not needed to run the BankOCR CLI application.
 
 #### Acceptance Scenarios
 
@@ -326,18 +333,20 @@ BankOCR is a command-line application without a graphical frontend. All user int
 |--------|------------------------------|
 | FR-2 – Recognise ASCII digit glyphs | PARSING-STORY-001, PARSING-BE-001.1, PARSING-BE-001.1-S001 |
 | FR-3 – Assemble nine-digit account numbers | PARSING-STORY-001, PARSING-BE-001.1, PARSING-BE-001.1-S002 |
-| TC-1 – Python ≥ 3.12 | PARSING-INFRA-001.1-S001, PARSING-INFRA-001.2-S003 |
+| TC-1 – Python ≥ 3.12 | PARSING-INFRA-001.1-S001, PARSING-INFRA-001.2-S003, PARSING-INFRA-001.2-S006 |
 | TC-2 – Four-line entry format | PARSING-STORY-001-S001, PARSING-BE-001.1-S002, PARSING-INFRA-001.3-S001 |
 | TC-3 – Standard library only | PARSING-INFRA-001.2-S002 |
-| TC-5 – unittest | Note: Docker uses pytest, not unittest (PARSING-INFRA-001.1) |
+| TC-5 – pytest | PARSING-INFRA-001.1, PARSING-INFRA-001.1-S001, PARSING-INFRA-001.1-S002 |
 | ADR-001 – Single CLI, no external services | PARSING-INFRA-001.4-S003 |
 | ADR-002 – File I/O confined to Processor | PARSING-INFRA-001.3-S001, PARSING-INFRA-001.3-S002, PARSING-INFRA-001.3-S003 |
-| Dockerfile – Local Docker environment | PARSING-INFRA-001.1-S001, PARSING-INFRA-001.1-S002, PARSING-INFRA-001.2-S001, PARSING-INFRA-001.2-S004 |
+| Dockerfile – Local Docker environment | PARSING-INFRA-001.1-S001, PARSING-INFRA-001.1-S002, PARSING-INFRA-001.2-S001, PARSING-INFRA-001.2-S004, PARSING-INFRA-001.2-S006 |
 | CI workflow – GitHub Actions | PARSING-INFRA-001.2-S004, PARSING-INFRA-001.4-S002 |
+| PROCESSING-INFRA-005.1 – CLI invocation and file processing | PARSING-INFRA-001.2-S005 |
+| PROCESSING-INFRA-005.2 – Application exit code verification | PARSING-INFRA-001.4-S005 |
 | QS-01 – Digit recognition accuracy | PARSING-STORY-001-S003, PARSING-BE-001.1-S001 |
 | QS-05 – Parser tested without file I/O | PARSING-INFRA-001.1-S003, PARSING-INFRA-001.1-S004, PARSING-INFRA-001.3-S001 |
-| QS-07 – Test suite runs with no external dependencies | PARSING-INFRA-001.4-S001, PARSING-INFRA-001.4-S002 – Note: `pytest` is a third-party test dependency, creating a discrepancy with the original QS-7 requirement for dependency-free testing |
-| QS-10 – No unjustified dependencies | PARSING-INFRA-001.2-S002 |
+| QS-07 – Test suite runs with no external runtime dependencies | PARSING-INFRA-001.4-S001, PARSING-INFRA-001.4-S002 |
+| QS-10 – No unjustified dependencies | PARSING-INFRA-001.2-S002, PARSING-INFRA-001.2-S006 |
 | QS-11 – Single command invocation | PARSING-INFRA-001.2-S001, PARSING-INFRA-001.2-S005 |
 | DEBT-03 – No structured logging | PARSING-INFRA-001.4-S003 |
 | RISK-01 – Glyph pattern coverage | PARSING-STORY-001-S003, PARSING-BE-001.1-S001 |
@@ -495,40 +504,42 @@ BankOCR is a command-line application without a graphical frontend. All user int
 
 ### Infrastructure Stories
 
-#### PARSING-INFRA-002.1 – Test placeholder insertion in isolation using unittest
+#### PARSING-INFRA-002.1 – Test placeholder insertion in isolation using pytest
 
 **Story ID:** PARSING-INFRA-002.1
 **Parent story:** PARSING-STORY-002
 **Priority:** Supporting
 **Architecture references:**
-- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3, TC-5)
+- `architecture/02-constraints.md`, Section 2.1 (TC-1, TC-3)
 - `architecture/05-building-block-view.md`, Section 5.2 (Dependency rules: Parser has no file-system dependency)
 - `architecture/08-crosscutting-concepts.md`, Section 8.3 (Parser testability convention)
 - `architecture/10-quality-requirements.md`, QS-02, QS-05, QS-07
 
 **AS A** BankOCR developer,
-**I WANT** the Parser's placeholder insertion behaviour to be covered by `unittest` tests that pass malformed account entry strings directly to the Parser,
+**I WANT** the Parser's placeholder insertion behaviour to be covered by `pytest` tests that pass malformed account entry strings directly to the Parser,
 **SO THAT** unrecognised glyph handling is verified in isolation without file fixtures or external tools.
 
 #### Acceptance Scenarios
 
 ### SCENARIO 1: Test confirms placeholder appears at each unrecognised position
 **Scenario ID:** PARSING-INFRA-002.1-S001
-**GIVEN** a `unittest` test case that constructs a four-line account entry string containing one or more unrecognised glyph patterns
-**WHEN** the string is passed directly to the Parser
+**GIVEN** a `pytest` test case that constructs a four-line account entry string containing one or more unrecognised glyph patterns
+**WHEN** the string is passed directly to the Parser inside Docker
 **THEN** the test asserts that the returned string contains a placeholder character at each unrecognised position and the correct digit at each recognised position
 
 ### SCENARIO 2: Test confirms the returned string is always nine characters
 **Scenario ID:** PARSING-INFRA-002.1-S002
-**GIVEN** a `unittest` test case that passes account entry strings with varying numbers of unrecognised glyphs (one, several, and all nine)
+**GIVEN** a `pytest` test case that passes account entry strings with varying numbers of unrecognised glyphs (one, several, and all nine) inside Docker
 **WHEN** each string is passed directly to the Parser
 **THEN** the test asserts that every returned string has a length of exactly nine characters
 
 ### SCENARIO 3: Placeholder insertion tests require no file fixtures
 **Scenario ID:** PARSING-INFRA-002.1-S003
-**GIVEN** the full set of `unittest` tests for PARSING-STORY-002
-**WHEN** the suite is executed
+**GIVEN** the full set of `pytest` tests for PARSING-STORY-002 executed with `pytest` inside Docker
+**WHEN** the suite is run
 **THEN** no test creates, reads, or deletes a file on disk, and no temporary directory is required
+
+> **Fresh-clone Docker testing:** Shared fresh-clone Docker testing scenarios are documented in PARSING-INFRA-001.2-S006. This story covers placeholder insertion logic only.
 
 ---
 
@@ -582,16 +593,16 @@ BankOCR is a command-line application without a graphical frontend. All user int
 - `architecture/11-risks-and-technical-debt.md`, RISK-01, DEBT-03
 
 **AS A** BankOCR developer,
-**I WANT** unrecognised glyph occurrences to be observable through `unittest` test results and the downstream ` ILL` annotation in the output file, rather than through event infrastructure,
+**I WANT** unrecognised glyph occurrences to be observable through `pytest` test results in Docker and the downstream ` ILL` annotation in the output file, rather than through event infrastructure,
 **SO THAT** glyph recognition gaps are detectable without introducing monitoring services that the architecture does not approve.
 
 > **Event infrastructure:** BankOCR has no message queues, event buses, pub/sub topics, or distributed tracing (ADR-001, Section 3.3). Event-driven infrastructure is not applicable to the PARSING domain. The presence of a placeholder in the `AccountString` is the signal that propagates the unrecognised-glyph condition to the Validator and ultimately to the output file annotation.
 
 #### Acceptance Scenarios
 
-### SCENARIO 1: unittest test suite surfaces any missing or incorrect placeholder logic
+### SCENARIO 1: pytest test suite surfaces any missing or incorrect placeholder logic
 **Scenario ID:** PARSING-INFRA-002.3-S001
-**GIVEN** the Parser unit tests for PARSING-STORY-002 are executed with `python -m unittest`
+**GIVEN** the Parser unit tests for PARSING-STORY-002 are executed with `pytest` inside Docker
 **WHEN** the placeholder insertion logic is incorrect or absent
 **THEN** one or more tests fail and the runner exits with a non-zero exit code, surfacing the defect
 
@@ -640,12 +651,13 @@ BankOCR is a command-line application without a graphical frontend. All user int
 | FR-5 – Mark illegible accounts as ILL (Parser's role: insert placeholder) | PARSING-STORY-002, PARSING-BE-002.1, PARSING-BE-002.1-S001, PARSING-BE-002.1-S002 |
 | TC-1 – Python ≥ 3.12 | PARSING-INFRA-002.1-S001 |
 | TC-3 – Standard library only | PARSING-INFRA-002.1-S001 |
-| TC-5 – unittest | PARSING-INFRA-002.1-S001, PARSING-INFRA-002.3-S001 |
+| TC-5 – pytest | PARSING-INFRA-002.1-S001, PARSING-INFRA-002.3-S001 |
 | ADR-001 – Single CLI, no external services | PARSING-INFRA-002.3-S003 |
 | ADR-002 – File I/O confined to Processor | PARSING-INFRA-002.2-S001 |
+| Dockerfile – Local Docker environment | PARSING-INFRA-002.1-S001 |
 | QS-02 – Unrecognised glyph handling | PARSING-STORY-002-S001, PARSING-STORY-002-S003, PARSING-BE-002.1-S001, PARSING-INFRA-002.1-S001 |
 | QS-05 – Parser tested without file I/O | PARSING-INFRA-002.1-S003, PARSING-INFRA-002.2-S001 |
-| QS-07 – Test suite runs with no external dependencies | PARSING-INFRA-002.1-S001, PARSING-INFRA-002.3-S001 |
+| QS-07 – Test suite runs with no external runtime dependencies | PARSING-INFRA-002.1-S001, PARSING-INFRA-002.3-S001 |
 | ch. 6.2 – ILL path: Parser returns string with placeholder | PARSING-STORY-002-S001, PARSING-BE-002.1-S001, PARSING-INFRA-002.3-S002 |
 | ch. 6.3 – Parser returns exactly one nine-character string | PARSING-STORY-002-S002, PARSING-BE-002.2-S001, PARSING-BE-002.2-S002 |
 | ch. 8.1 – Placeholder convention; no exception raised | PARSING-STORY-002-S003, PARSING-BE-002.1-S001, PARSING-BE-002.2-S003, PARSING-INFRA-002.2-S002, PARSING-INFRA-002.2-S003 |

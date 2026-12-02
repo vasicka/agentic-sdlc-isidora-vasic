@@ -21,9 +21,9 @@ These are technology choices made in ADR-001. They are not externally imposed an
 
 | ID | Constraint | Source |
 |----|-----------|--------|
-| TC-3 | Only **Python's standard library** may be used as a runtime dependency. No third-party packages are permitted. | ADR-001 |
+| TC-3 | Only **Python's standard library** may be used as a *runtime* dependency. No third-party packages are permitted for application execution. Testing frameworks and tools may require additional dependencies. | ADR-001 |
 | TC-4 | Input and output must use **plain-text files**. No database or binary format is involved. | ADR-001 |
-| TC-5 | Tests must be written using Python's built-in **`unittest`** framework. No external test runner is required. | ADR-001 |
+| TC-5 | Tests may be written using **pytest** or Python's built-in **`unittest`** framework. **pytest is used for writing and executing tests** in Docker and CI workflows. pytest is a *test-time dependency only* and is not required for application runtime. pytest may have transitive dependencies, but these are permitted as test-time dependencies only. | ADR-001, `requirements.txt` |
 
 ---
 

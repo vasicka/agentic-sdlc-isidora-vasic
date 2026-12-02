@@ -26,7 +26,7 @@ The following technology and architecture choices have been made:
   - Validator – verifies account numbers using checksum rules.
   - Processor – coordinates processing and generates results.
 - **Data storage:** Input and output will use plain-text files. No database is required.
-- **Testing:** Python's built-in `unittest` framework will be used.
+- **Testing:** pytest is used for writing and executing tests. Python's built-in `unittest` is also supported. pytest is a test-time dependency only and is not required for application runtime.
 - **Diagrams:** PlantUML with the C4 model will be used to document the architecture.
 
 ### Rationale
